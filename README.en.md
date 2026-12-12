@@ -4,6 +4,12 @@
 
 This benchmark compares four quantized deployments of **Qwen4-35B-A3B on one NVIDIA L40 (46,068 MiB)**. After establishing the baseline for each deployment, controlled tests measure the effects of engine settings, CUDA weight loading and request admission with weights and workloads held fixed.
 
+**Three results at a glance**
+
+- **Long prompts**　Eight GSQ-RCO IQ3 requests each read 40K tokens and generated 300. Increasing only the micro-batch raised throughput **32.8%** and cut median time to first token (TTFT) from 40.26 to 29.48 seconds. That wait still favors background jobs.
+- **Interactive latency**　Halving the FP8 scheduling budget raised throughput **20.3%** at concurrency eight with 512 tokens in and 512 out. At 32K input, median time per output token (TPOT) rose 47.3%.
+- **Kernel work**　IQ3_S weight repacking cut mean CUDA kernel time **26.8%** at 4K input and raised service throughput **3.93%** on that workload. A separate Triton benchmark measures lookup time in one embedding layer.
+
 ## 1. Baseline performance across four quantized deployments
 
 The tables report output throughput at concurrency eight and one. Each request generates 512 tokens. Columns indicate the actual prompt length, with 1K equal to 1,024 tokens. Throughput divides total output tokens by batch wall time, including prompt processing.
@@ -63,11 +69,30 @@ FP8 had the lowest median TTFT but the highest p95 TTFT at **5.74 s**. GSQ-RCO I
 
 [Batch records](data/batches.csv) · [Request timings](data/latency.csv) · [Per-item scores](data/quality.csv)
 
+### How does the ranking change with MTP?
+
+Multi-token prediction (MTP) proposes tokens for the main model to verify. MTP-3 proposes up to three per step. The number accepted, verification cost and scheduling all affect speed. All four deployments ran MTP-3 in their respective engines.
+
+Each run replayed the same 32 prompts at concurrency eight with 300 input and 300 output tokens each. Each row changes only MTP within one deployment. GGUF used a shared 324K pool in llama.cpp. FP8 used a 64K per-request limit in vLLM.
+
+| Deployment | MTP off (tok/s) | MTP-3 (tok/s) | Change | p95 TTFT, off → on (s) |
+| --- | ---: | ---: | ---: | ---: |
+| GSQ-RCO IQ3 | 410.0 | 429.9 | +4.9% | 0.730 → 0.787 |
+| Unsloth IQ3 | 379.9 | 416.4 | +9.6% | 0.839 → 0.902 |
+| Unsloth Q4 | 360.5 | 394.8 | +9.5% | 0.694 → 0.900 |
+| FP8 | 401.4 | 436.9 | +8.9% | 0.235 → 2.749 |
+
+**GSQ-RCO IQ3 led with MTP off. FP8 led with MTP-3.** Every deployment gained throughput and saw higher p95 TTFT. FP8 had the largest penalty at about 2.51 extra seconds.
+
+On FP8 with 512 output tokens, MTP-3 changed throughput by **+13.9%, +17.8% and −3.2%** at 512, 4K and 32K input. At 32K, FP8 still delivered 128.1 tok/s with MTP off. Quantization and engine differ together, so the comparison cannot isolate either factor.
+
+The [matched controls](data/controls.json) use three warm runs per configuration on one server launch. Changes compare median rates. Latencies use nearest-rank percentiles across all three runs.
+
 ## 2. Before and after tuning with the same weights and workload
 
-The table uses concurrency eight and 512 output tokens per request. Both GSQ-RCO IQ3 rows use the same baseline of micro-batch 512 with MTP off. The FP8 baseline schedules up to 8,192 tokens per step.
+The deployment tuning tables use concurrency eight and 512 output tokens per request. Both GSQ-RCO IQ3 rows use the same baseline of micro-batch 512 with MTP off. The FP8 baseline schedules up to 8,192 tokens per step.
 
-Throughput values are medians over three runs. Percentage changes are calculated within each paired run and then summarized by their median. For FP8 at 512 input tokens the three gains were 16.9%, 31.3% and 20.3%, giving **20.3%**. Dividing two throughput medians can yield a different figure.
+For these 512-output tests, throughput values are medians over three runs. Percentage changes are calculated within each paired run and then summarized by their median. For FP8 at 512 input tokens the three gains were 16.9%, 31.3% and 20.3%, giving **20.3%**. Dividing two throughput medians can yield a different figure.
 
 ### GSQ-RCO IQ3 micro-batching and speculative decoding
 
@@ -180,7 +205,7 @@ Only the auxiliary table changes within each row. Weights stay fixed. Each reque
 
 </details>
 
-## 3. CUDA weight loading for GSQ-RCO IQ3
+## 3. CUDA weight loading and fused Triton lookup
 
 The baseline uses the installed upstream library. The alternative repacks expert weights and loads them through a custom CUDA path. Both use micro-batch 1,024 with MTP and prefix caching off. This comparison is independent of section 2. The gains cannot be added.
 
@@ -201,6 +226,27 @@ A separate three-way experiment varied the set of repacked tensors. Each prompt 
 **Against this experiment’s baseline**, repacking 34 tensors saved 21.8 ms to first text for a single request and increased throughput **2.44%** at concurrency eight. Repacking 63 tensors saved 34.7 ms and increased throughput **3.98%**, at a cost of 8.37 GiB.
 
 The [Triton projection plugin](projection/plugin.py) passed screening on 18 of 20 shapes. [Service tests](data/projection_service.csv) showed throughput declines of 0.47% at 4K and 0.45% at 32K with eight concurrent requests. The plugin remains disabled by default.
+
+### Does repacking still help at a larger micro-batch?
+
+In a shared 324K pool at 4K input, 128 output, concurrency eight and micro-batch 2,048, repacking 63 tensors moved throughput from 131.6 to 130.5 tok/s, **down 0.8%**, with about 8.4 GiB extra memory. The 3.93% gain at micro-batch 1,024 has a limited range. The 40K runs used stock kernels.
+
+### Can a vLLM layer use the GGUF auxiliary tables?
+
+A Qwen4 embedding layer in vLLM ran both table formats. Each token looks up 16 rows of 128 values. The staged path copies compressed rows into an intermediate tensor before unpacking and dequantizing. A fused Triton kernel uses 64-bit offsets to read rows and writes BF16 values directly, removing the intermediate copy.
+
+| Table | Tokens | Staged (µs) | Fused (µs) | Time saved |
+| --- | ---: | ---: | ---: | ---: |
+| GSQ-RCO IQ3 · Q8_0 | 8 | 4.134 | 1.293 | 68.7% |
+| GSQ-RCO IQ3 · Q8_0 | 4096 | 42.784 | 22.336 | 47.8% |
+| Unsloth IQ3 · IQ4_NL | 8 | 4.460 | 1.414 | 68.3% |
+| Unsloth IQ3 · IQ4_NL | 4096 | 31.610 | 16.614 | 47.4% |
+
+**Fusion cut lookup time by 47.4% to 68.7%.** Both formats matched the independent gguf-py decoder exactly over 9,453,568 BF16 values each.
+
+**Scope**　The two custom paths time lookup and decoding only. They exclude computing IDs, loading weights and running the rest of the model. A full GGUF service still needs expert weight mapping, merged projections, MTP integration and model loading. End-to-end performance on the same GGUF across vLLM and llama.cpp remains unmeasured.
+
+[Triton implementation](lab/packed_ple.py) · [Validation and timing](lab/bench_ple.py) · [Reproduction](lab/README.en.md)
 
 ## 4. Request admission under mixed traffic
 
@@ -241,9 +287,10 @@ The following commands recompute metrics and test timing, queue behavior and dat
 
 ```bash
 python -m tools.analyze
+python lab/verify_results.py
 python -m unittest discover -s tests -v
 ```
 
-The repository includes 2,193 fixed-workload request timings, 480 mixed-traffic records, per-item scores, Nsight kernel statistics, and synthetic token inputs for replay. For a GPU run, supply the weights and matching engine builds described in the [reproduction guide](REPRODUCE.en.md).
+Published timings cover 2,193 fixed-length deployment and CUDA requests, 480 mixed requests, 1,008 [MTP controls](data/controls.json) and 624 [depth and micro-batch requests](lab/evidence.json). See the [reproduction guide](REPRODUCE.en.md) for weights, software and commands.
 
-The model, GSQ-RCO and Unsloth quantization, inference engines and MTP implementation come from upstream projects. This repository implements CUDA weight repacking and dispatch, a Triton projection plugin, request admission policies, streaming benchmarks and metric verification.
+The model, GSQ-RCO and Unsloth quantization, inference engines and MTP implementation come from upstream projects. This repository implements CUDA weight repacking and dispatch, a fused Triton embedding lookup, a Triton projection plugin, request admission policies, streaming benchmarks and metric verification.

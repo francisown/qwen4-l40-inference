@@ -4,7 +4,7 @@
 
 ## 1. Verify the published measurements
 
-Run `python -m tools.analyze` and `python -m unittest discover -s tests -v` with Python 3.10 or later. Both commands use only the standard library. Run `python -m tools.figure` to regenerate the English and Chinese charts.
+Run `python -m tools.analyze`, `python lab/verify_results.py` and `python -m unittest discover -s tests -v` with Python 3.10 or later. These commands use only the standard library. Run `python -m tools.figure` to regenerate the English and Chinese charts.
 
 | Files | What they contain |
 |---|---|
@@ -16,6 +16,8 @@ Run `python -m tools.analyze` and `python -m unittest discover -s tests -v` with
 | [traffic.csv](data/traffic.csv) | Arrival times, admission waits, and end-to-end metrics. Each run repeats the same `wall_s` on every row. Use it once per run. The fixed-length workload has no correctness label. |
 | [cache.csv](data/cache.csv) · [capacity.json](data/capacity.json) | Paired tests with a changed question, an additional turn, and an edit near the start of a document. The 324K shared-pool measurements are separate. |
 | [projection.csv](data/projection.csv) · [projection_service.csv](data/projection_service.csv) | Triton shape screening and three service runs. The plugin switch is the only intended difference between policy and kernel. |
+| [controls.json](data/controls.json) | 14 MTP controls by configuration and input length. Request timings, input SHA-256 and engine counters across 42 runs. |
+| [Lab records](lab/evidence.json) · [Inputs](lab/cases.json.gz) · [Guide](lab/README.en.md) | GSQ-RCO IQ3 depth, micro-batches, weight repacking, per-item results, Nsight summaries and two Triton table formats. |
 
 The published records let you recompute timings, aggregate grades, and compare digests. Regrading individual answers or reconstructing FP32 matrices requires the originals. The repository excludes model weights, third-party questions, original answers, long-document tasks, server logs, and binary traces. For GPU experiments, supply the matching models, engines, and their dependencies.
 
@@ -103,3 +105,7 @@ The `--mixed` option overrides fixed-batch settings and schedules 16 short and f
 Install with `python -m pip install --no-deps ./projection` in the matching vLLM, PyTorch, and Triton environment. Registration uses the vLLM general_plugins entry point. Set `L40_ENABLE_SKINNY=1` only in the test process. The plugin defaults to its bundled [plans.json](projection/plans.json). Check the service log for `L40_SKINNY` installation records. The internal model imports depend on the tested engine build. Unset the variable and restart to disable the plugin.
 
 Profiling, deployment, paired, selective, and traffic tests have separate baselines. The public code consolidates build paths, command-line options, and error handling. The reported timings come from the formal runs. Later smoke checks with the packaged code only verified library loading and complete responses.
+
+## 6. MTP, the shared 324K pool and embedding lookup
+
+The [lab guide](lab/README.en.md) covers the 300, 4K and 40K replays, engine switches, layer tests and model files. To verify the numbers alone, run `python lab/verify_results.py` at the repository root. Changes between these configurations compare median throughput over three runs.

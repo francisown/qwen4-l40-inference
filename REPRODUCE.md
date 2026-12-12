@@ -4,7 +4,7 @@
 
 ## 1. 复算公开记录
 
-使用 Python 3.10+ 执行 `python -m tools.analyze` 和 `python -m unittest discover -s tests -v`。无需安装推理引擎。运行 `python -m tools.figure` 可以从实测数据重新生成中英文图表。下表说明每份数据可以核查的结论。
+使用 Python 3.10+ 执行 `python -m tools.analyze`、`python lab/verify_results.py` 和 `python -m unittest discover -s tests -v`。无需安装推理引擎。运行 `python -m tools.figure` 可以从实测数据重新生成中英文图表。下表说明每份数据可以核查的结论。
 
 | 文件 | 数据含义 |
 |---|---|
@@ -16,6 +16,8 @@
 | [traffic.csv](data/traffic.csv) | 实际到达、入口等待、端到端指标。wall_s 在同批次各行重复，计算吞吐只使用一次。固定长度续写的 correct 留空 |
 | [cache.csv](data/cache.csv) · [capacity.json](data/capacity.json) | 同文换问题、追加对话、修改文档前部的配对结果，以及独立的 324K 共享池测试 |
 | [projection.csv](data/projection.csv) · [projection_service.csv](data/projection_service.csv) | Triton 形状筛选与整机三轮数据，policy 和 kernel 只差插件开关 |
+| [controls.json](data/controls.json) | 14 组 MTP 开关对照，按配置与输入长度分组。包含 42 轮的逐请求计时、输入 SHA-256 与引擎计数器 |
+| [实验记录](lab/evidence.json) · [输入](lab/cases.json.gz) · [实验指南](lab/README.md) | 黎曼 IQ3 的预测深度、微批量、权重重排、逐题结果、Nsight 汇总与两种 Triton 查表计时 |
 
 **可复核范围。** 用统计记录可以重算性能、统计判分、核对哈希是否相等。单靠哈希不能还原输出矩阵或重判答案。原始 GGUF、检查点、长文题、第三方题目、服务日志和二进制轨迹未随仓库分发。GPU 重跑需要自行准备模型、引擎及相应的上游依赖。
 
@@ -103,3 +105,7 @@ python -m tools.replay --url http://127.0.0.1:8017 --model qwen --mixed guarded
 在匹配的 vLLM、PyTorch 和 Triton 环境中执行 `python -m pip install --no-deps ./projection`。通过 vLLM general_plugins 入口注册。只在测试进程设置 `L40_ENABLE_SKINNY=1`，默认使用包内的 [plans.json](projection/plans.json)。从服务日志检查 `L40_SKINNY` 安装记录。模型内部模块路径依赖所测构建，其他版本需要核实接口。取消该环境变量并重启服务即可关闭。
 
 数据中的 profile、deployment、paired、selective 和流量测试各有独立基线。公开代码整理了构建路径、参数入口和异常处理，历史计时采用报告中的正式实验。代码整理后的真实服务试跑只检查库加载和请求完整性。
+
+## 6. MTP、324K 共享池和查表算子
+
+[实验指南](lab/README.md)列出 300、4K 和 40K 的回放顺序、两个后端的开关、单层校验和所需模型文件。只复算数字时，在仓库根目录执行 `python lab/verify_results.py`。对照组之间的百分比按三轮吞吐中位数之比计算。

@@ -104,13 +104,27 @@ def run(opts):
         output, workers = 128, 20
     else:
         client = completion
-        available = payload[str(max(opts.length, 512))]
+        if opts.length == 300:
+            with gzip.open(DATA.parent / "lab" / "cases.json.gz", "rt", encoding="utf-8") as f:
+                available = json.load(f)["300"]
+        else:
+            available = payload[str(max(opts.length, 512))]
         if opts.count > len(available) or opts.count < opts.concurrency or opts.output < 2:
             raise ValueError(f"need concurrency <= count <= {len(available)} and output >= 2")
         prompts = [row[: opts.length] for row in available]
         tasks = [(0, i) for i in range(opts.count)]
         output, workers = opts.output, opts.concurrency
-    if not opts.skip_warmup:
+    if opts.warmup_batch:
+        if opts.mixed or opts.skip_warmup:
+            raise ValueError("--warmup-batch needs a fixed-length run with warmup enabled")
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            warmups = [
+                pool.submit(completion, opts.url, opts.model, ids, 64, "warmup")
+                for ids in prompts[:workers]
+            ]
+            for task in warmups:
+                task.result()
+    elif not opts.skip_warmup:
         completion(opts.url, opts.model, prompts[-1], 8, "warmup")
 
     def send(item):
@@ -149,7 +163,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default="http://127.0.0.1:8027")
     ap.add_argument("--model", help="vLLM model alias. Omit for native llama.cpp.")
-    ap.add_argument("--length", type=int, choices=[256, 512, 4096, 32768, 61440], default=4096)
+    ap.add_argument("--length", type=int, choices=[256, 300, 512, 4096, 32768, 61440], default=4096)
     ap.add_argument("--output", type=int, default=32)
     ap.add_argument("--count", type=int, default=8)
     ap.add_argument("--concurrency", type=int, choices=[1, 8], default=1)
@@ -157,6 +171,9 @@ def main():
         "--mixed",
         choices=["direct", "one_long", "guarded", "auto"],
         help="Override batch settings with scheduled 16 short + 4 long requests",
+    )
+    ap.add_argument(
+        "--warmup-batch", action="store_true", help="Warm each worker with a 64-token response"
     )
     ap.add_argument("--skip-warmup", action="store_true")
     ap.add_argument("--save", type=Path)
