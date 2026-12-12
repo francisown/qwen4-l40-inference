@@ -20,7 +20,9 @@ class EvidenceTest(unittest.TestCase):
         summary = {k: v for k, v in traffic()}
         self.assertEqual(summary["fixed", "guarded"][0], 48)
         self.assertEqual(summary["fixed", "one_long"][0], 11)
-        self.assertEqual(summary["holdout", "auto"][1], 40)
+        # Keep correct-by-deadline and total correct together for each policy.
+        self.assertEqual(summary["holdout", "one_long"][1:3], [25, 41])
+        self.assertEqual(summary["holdout", "auto"][1:3], [40, 40])
 
     def test_performance(self):
         d = summarize()

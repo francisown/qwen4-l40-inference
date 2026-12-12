@@ -14,7 +14,7 @@ This benchmark compares four quantized deployments of **Qwen4-35B-A3B on one NVI
 
 **Setup**　Qwen4-35B-A3B on one L40. Baseline GGUF deployments used llama.cpp b13084 with Q8_0 KV and a 512K pool split into eight fixed 64K slots. FP8 used vLLM 0.35.0rc1.dev707 with NVFP4 KV, a 64K limit per request and up to eight sequences. Capacity, draft-depth and 300-token GGUF tests used a separate **shared 324K pool**. 1K = 1,024 tokens. See [model files and hashes](data/model_manifest.json).
 
-**Reading the tables**　Concurrency caps in-flight requests. A run can include replacements for completed requests. p50 is the median. p95 describes the tail. Each baseline used three fresh launches with 512 output tokens per request. At 512, 4K, 32K and 60K input, each eight-way run used 16, 16, 8 and 8 requests. Serial runs used 8, 6, 4 and 3.
+**Reading the tables**　Concurrency eight means up to eight requests in flight. Each completion frees a slot for the next request until the run is fully dispatched. p50 is the median. p95 describes the tail. Each baseline used three fresh launches with 512 output tokens per request. At 512, 4K, 32K and 60K input, each eight-way run used 16, 16, 8 and 8 requests. Serial runs used 8, 6, 4 and 3.
 
 The tables report output throughput at concurrency eight and one. Each request generates 512 tokens. Columns indicate the actual prompt length, with 1K equal to 1,024 tokens. Throughput divides total output tokens by batch wall time, including prompt processing.
 
@@ -127,11 +127,11 @@ At concurrency one with 512 tokens in and 512 out, the larger batch with MTP rai
 | Median TTFT (ms) | 130 | 131 | 138 |
 | p95 TTFT (ms) | 136 | 135 | 144 |
 | Median TPOT (ms) | 7.53 | 7.55 | 4.42 |
-| Median finish (s) | 3.98 | 3.99 | 2.40 |
+| Median finish (s) | 3.985 | 3.990 | 2.398 |
 | p95 finish (s) | 4.01 | 4.05 | 2.79 |
 | GPU memory (GiB) | 22.0 | 22.8 | 25.6 |
 
-**Throughput rose 69.9% and median completion time fell 39.8% versus the baseline.** The larger micro-batch alone changed throughput by -0.1%. Upstream MTP-3 accounted for most of the gain. Median TTFT increased by about 8 ms and GPU memory by 3.6 GiB.
+**Throughput rose 69.9% and median completion time fell by about 39.8% versus the baseline.** The larger micro-batch alone changed throughput by -0.1%. Upstream MTP-3 accounted for most of the gain. Median TTFT increased by about 8 ms and GPU memory by 3.6 GiB.
 
 ### Long prompts, eight concurrent requests, 32K in and 512 out
 
@@ -250,9 +250,9 @@ The [Triton projection plugin](projection/plugin.py) passed screening on 18 of 2
 
 ### Does repacking still help at a larger micro-batch?
 
-**At 4K in, 128 out and concurrency eight, the benefit of repacking 63 tensors depended on the configuration.** With micro-batch 1,024 and eight fixed 64K slots, the three-arm comparison gained 3.98%. At micro-batch 2,048 with a shared 324K pool, throughput moved from 131.6 to 130.5 tok/s (−0.8%) with 8.4 GiB extra memory. The 40K tests used stock kernels.
+**The 3.98% throughput gain for 63 repacked tensors was measured in the three-arm test with micro-batch 1,024 and eight fixed 64K slots.** At the same 4K input, 128 output and concurrency eight, the shared 324K pool with micro-batch 2,048 yielded median rates of 131.6 tok/s for stock and 130.5 for repacking. The repacked median was 0.8% lower and memory use rose 8.4 GiB. The 40K runs used stock kernels.
 
-In the second test, stock spanned 127.6–132.1 tok/s and repacked spanned 113.0–133.8 across three runs. Both micro-batch and context layout changed. A larger micro-batch can change matrix shapes and memory traffic. Extra weight copies leave less free memory. The overlapping ranges and available traces do not establish cache eviction or a consistent slowdown.
+**The three-run ranges overlap, so the evidence does not establish a consistent slowdown.** Stock ranged from 127.6 to 132.1 tok/s and repacking from 113.0 to 133.8. Both the micro-batch and the context layout changed between experiments, leaving their individual effects unresolved.
 
 ### Can a vLLM layer use the GGUF auxiliary tables?
 
@@ -291,6 +291,8 @@ Only the admission policy changed on the FP8 service. Each four-second replay se
 
 The chart follows short request 14 in run two. [Queue code](serving/admission.py) · [Request records](data/traffic.csv)
 
+On a separate set of 48 holdout questions, adaptive switching delivered 15 more correct answers on time (25 → 40) and one fewer correct answer overall (41 → 40).
+
 <details>
 <summary>Shared 324K capacity and actual prompt length</summary>
 
@@ -319,7 +321,9 @@ The chart follows short request 14 in run two. [Queue code](serving/admission.py
 
 Each row has its own baseline. **Gains cannot be added.** Short requests must start within 2 s and finish within 5 s. The arrival pattern was synthetic. Replay actual traffic before deployment.
 
-**Limits and negative results**　FP8 lost 3.2% with MTP-3 at 32K. At 4K, the Triton projection plugin lost 0.47% and micro-batch 2,048 repacking had a 0.8% lower median. Fused lookup covers one layer. Strict long-text quality used only 12 cases, and the 40K timing run has no corresponding long-text grade. This single-GPU study cannot predict production or multi-GPU performance.
+**Comparing FP8 tail latency.** With MTP-3, eight concurrent requests and 512 tokens in and out, lowering the budget from 8,192 to 4,096 cut p95 TTFT from 5.737 to 0.504 s. The 2.749 s value came from the separate MTP test at 300 in, 300 out and budget 8,192. It cannot serve as the baseline for this budget change.
+
+**Limits and negative results**　FP8 lost 3.2% with MTP-3 at 32K. Throughput with the Triton projection plugin was 0.47% lower at 4K and 0.45% lower at 32K. Repacking at micro-batch 2,048 with shared KV had a 0.8% lower median with overlapping three-run ranges. Fused lookup covers one layer. Strict long-text quality used only 12 cases, and the 40K timing run has no corresponding long-text grade. This single-GPU study cannot predict production or multi-GPU performance.
 
 ## 6. Verification and reproduction
 
