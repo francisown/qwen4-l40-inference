@@ -2,19 +2,23 @@
 
 [中文](README.md) · **English**　|　[**English PDF**](reports/Qwen4-L40.en.pdf) · [Full report](REPORT.en.md) · [Reproduction guide](REPRODUCE.en.md) · [Data](data/)
 
-This benchmark compares four quantized deployments of **Qwen4-35B-A3B on one NVIDIA L40 (46,068 MiB)**. After establishing the baseline for each deployment, controlled tests measure the effects of engine settings, CUDA weight loading and request admission with weights and workloads held fixed.
+**One-minute summary**
 
-**Three results at a glance**
+This study compares four quantized Qwen4-35B-A3B deployments on **one NVIDIA L40 (46,068 MiB)**. Separate tests hold weights and workload fixed to measure engine tuning, CUDA weight repacking and request scheduling. The three service comparisons below use **eight concurrent requests and synthetic prompts**. Gains cannot be added.
 
-- **Long prompts**　Eight GSQ-RCO IQ3 requests each read 40K tokens and generated 300. Increasing only the micro-batch raised throughput **32.8%** and cut median time to first token (TTFT) from 40.26 to 29.48 seconds. That wait still favors background jobs.
-- **Interactive latency**　Halving the FP8 scheduling budget raised throughput **20.3%** at concurrency eight with 512 tokens in and 512 out. At 32K input, median time per output token (TPOT) rose 47.3%.
-- **Kernel work**　IQ3_S weight repacking cut mean CUDA kernel time **26.8%** at 4K input and raised service throughput **3.93%** on that workload. A separate Triton benchmark measures lookup time in one embedding layer.
+- **Background documents**　Raising the GSQ-RCO IQ3 (IQ3_XXS) micro-batch from 512 to 2,048 at 40K in and 300 out raised throughput **32.8%** and cut median completion from 83.70 to 62.85 s. Median time to first text fell from 40.26 to **29.48 s**, still better suited to background work.
+- **Interactive replies**　With MTP-3 enabled, reducing the FP8 scheduling budget from 8,192 to 4,096 tokens per step lifted throughput **20.3%** at 512 in and 512 out. The 95th percentile of time to first token (p95 TTFT) fell from 5.737 to **0.504 s**. At 32K input, the median time per subsequent token rose **47.3%**.
+- **Kernel engineering**　A custom CUDA layout for IQ3_S expert weights cut mean target kernel time **26.8%** and raised service throughput **3.93%** at 4K in and 128 out. A separate Triton lookup reduced operator time **47.4%–68.7%** in one embedding layer. Its service impact remains unmeasured.
+
+**Reading the results**　p50 is the median. To read p95 TTFT, sort the waits for first text within a run and take the value at the 95th percentile. Strict JSON requires a normal stop and an unedited response that parses to the expected object.
+
+**Reference commits**　[Qwen `96ea0a8`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/commit/96ea0a8503cae69ab63ba4710bce595e50d2998e) · [ISTA-DASLab `5ad37d0`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/commit/5ad37d0645bfce69cab202c1077fad1243e25bed) · [Unsloth `3260a77`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/commit/3260a77d6f04ad2a5b227b1915b6a1d148140fad). All 39 measured weight files match the public SHA-256 values. See the [reproduction guide](REPRODUCE.en.md) and [file manifest](data/model_manifest.json).
 
 ## 1. Baseline performance across four quantized deployments
 
-**Setup**　Qwen4-35B-A3B on one L40. Baseline GGUF deployments used llama.cpp b13084 with Q8_0 KV and a 512K pool split into eight fixed 64K slots. FP8 used vLLM 0.35.0rc1.dev707 with NVFP4 KV, a 64K limit per request and up to eight sequences. Capacity, draft-depth and 300-token GGUF tests used a separate **shared 324K pool**. 1K = 1,024 tokens. See [model files and hashes](data/model_manifest.json).
+**Setup**　Qwen4-35B-A3B on one L40. Baseline GGUF deployments used llama.cpp b13084 with Q8_0 KV and a 512K pool split into eight fixed 64K slots. FP8 used vLLM 0.35.0rc1.dev707 with NVFP4 KV, a 64K limit per request and up to eight sequences. Capacity, draft-depth and 300-token GGUF tests used a separate **shared 324K pool**. 1K = 1,024 tokens.
 
-**Reading the tables**　Concurrency eight means up to eight requests in flight. Each completion frees a slot for the next request until the run is fully dispatched. p50 is the median. p95 describes the tail. Each baseline used three fresh launches with 512 output tokens per request. At 512, 4K, 32K and 60K input, each eight-way run used 16, 16, 8 and 8 requests. Serial runs used 8, 6, 4 and 3.
+**Reading the tables**　Concurrency eight means up to eight requests in flight. Each completion frees a slot for the next request until the run is fully dispatched. Each baseline used three fresh launches with 512 output tokens per request. At 512, 4K, 32K and 60K input, each eight-way run used 16, 16, 8 and 8 requests. Serial runs used 8, 6, 4 and 3.
 
 The tables report output throughput at concurrency eight and one. Each request generates 512 tokens. Columns indicate the actual prompt length, with 1K equal to 1,024 tokens. Throughput divides total output tokens by batch wall time, including prompt processing.
 

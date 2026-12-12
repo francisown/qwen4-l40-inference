@@ -21,9 +21,28 @@ Run `python -m tools.analyze`, `python lab/verify_results.py` and `python -m uni
 
 The published records let you recompute timings, aggregate grades, and compare digests. Regrading individual answers or reconstructing FP32 matrices requires the originals. The repository excludes model weights, third-party questions, original answers, long-document tasks, server logs, and binary traces. For GPU experiments, supply the matching models, engines, and their dependencies.
 
-### Weight identity and terminology
+### Weight sources and file verification
 
-The [model manifest](data/model_manifest.json) records SHA-256 values for six GGUF files, 33 FP8 shards, configuration, tokenizer and llama-server. The upstream model revision was not recorded. GGUF file digests come from the benchmark. The original FP8 inventory recorded sizes, modification times and header hashes. All three matched when full shard digests were computed on December 12, 2026. The vLLM build was `0.35.0rc1.dev707+g198327ec5`.
+Four deployments use three public quantization repositories. On December 13, 2026, the filenames and full SHA-256 digests of 33 FP8 shards and six GGUF files matched the public files. The table identifies reference revisions from the repository listings at verification time. The original checkout revisions were not preserved, and several revisions may share identical weights. Use the [model manifest](data/model_manifest.json) for byte-level identity.
+
+| Deployment | Public repository | Reference revision | Files matched |
+| --- | --- | --- | ---: |
+| Qwen · FP8 | [Qwen/Qwen4-35B-A3B-FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) | [`96ea0a8503ca`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/commit/96ea0a8503cae69ab63ba4710bce595e50d2998e) | 33 |
+| ISTA-DASLab · GSQ-RCO IQ3 | [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | [`5ad37d0645bf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/commit/5ad37d0645bfce69cab202c1077fad1243e25bed) | 2 |
+| Unsloth · IQ3 / Q4 | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | [`3260a77d6f04`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/commit/3260a77d6f04ad2a5b227b1915b6a1d148140fad) | 4 |
+
+**Local verification**　Run the relevant commands from the repository root. Set each variable to a model directory. Both Unsloth deployments can use the same snapshot root. The script checks repository-relative paths or flat directories. It streams each file, checks its byte count and SHA-256 and returns a nonzero exit code for missing or mismatched files.
+
+```bash
+python -m tools.verify_weights fp8 "$FP8_DIR"
+python -m tools.verify_weights gsq_iq3 "$GSQ_DIR"
+python -m tools.verify_weights ud_iq3 "$UD_IQ3_DIR"
+python -m tools.verify_weights ud_q4 "$UD_Q4_DIR"
+```
+
+GGUF file digests came from the original benchmark. The FP8 run recorded file sizes, modification times and header hashes. All three matched when full shard hashes were computed on December 12, 2026. The 39-file comparison covers weights only. The manifest separately records configuration, tokenizer and llama-server checksums. The vLLM build was `0.35.0rc1.dev707+g198327ec5`.
+
+### Parameters and quantization names
 
 | Term | Meaning |
 | --- | --- |

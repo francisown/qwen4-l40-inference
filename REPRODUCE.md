@@ -21,9 +21,28 @@
 
 **可复核范围。** 用统计记录可以重算性能、统计判分、核对哈希是否相等。单靠哈希不能还原输出矩阵或重判答案。原始 GGUF、检查点、长文题、第三方题目、服务日志和二进制轨迹未随仓库分发。GPU 重跑需要自行准备模型、引擎及相应的上游依赖。
 
-### 权重身份与配置术语
+### 权重来源与文件核验
 
-[模型清单](data/model_manifest.json)列出六个 GGUF 文件、33 个 FP8 分片、配置、分词器和 llama-server 的 SHA-256。上游模型提交号未记录，无法仅凭模型名称固定到某次发布。GGUF 全文件哈希来自原始实验。FP8 实验当时记录了分片大小、修改时间和文件头哈希，2026 年 12 月 12 日补算完整分片哈希时，三项均与原记录相符。vLLM 构建为 `0.35.0rc1.dev707+g198327ec5`。
+四种部署来自三个公开量化仓库。2026 年 12 月 13 日按文件名与完整 SHA-256 比对，33 个 FP8 分片和 6 个 GGUF 文件均与公开文件相符。下表列出核验时的仓库参考提交。实验下载时没有保存原始检出记录，同一份权重可能出现在多个提交中。复现时以[模型清单](data/model_manifest.json)中的文件哈希为准。
+
+| 部署 | 公开仓库 | 复现参考提交 | 已匹配文件 |
+| --- | --- | --- | ---: |
+| Qwen · FP8 | [Qwen/Qwen4-35B-A3B-FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) | [`96ea0a8503ca`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/commit/96ea0a8503cae69ab63ba4710bce595e50d2998e) | 33 |
+| ISTA-DASLab · GSQ-RCO IQ3 | [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | [`5ad37d0645bf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/commit/5ad37d0645bfce69cab202c1077fad1243e25bed) | 2 |
+| Unsloth · IQ3 / Q4 | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | [`3260a77d6f04`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/commit/3260a77d6f04ad2a5b227b1915b6a1d148140fad) | 4 |
+
+**本地核验**　在仓库根目录执行下列命令。四个变量分别指向本机相应权重目录，两个 Unsloth 方案可以共用一个快照目录。脚本按清单中的相对路径查找文件，也支持把所需文件放在同一层目录。脚本逐个检查文件长度和完整 SHA-256，缺失或不匹配时返回非零退出码。只需执行所用部署对应的命令。
+
+```bash
+python -m tools.verify_weights fp8 "$FP8_DIR"
+python -m tools.verify_weights gsq_iq3 "$GSQ_DIR"
+python -m tools.verify_weights ud_iq3 "$UD_IQ3_DIR"
+python -m tools.verify_weights ud_q4 "$UD_Q4_DIR"
+```
+
+GGUF 全文件哈希来自原始实验。FP8 实验当时记录了文件大小、修改时间和文件头哈希。2026 年 12 月 12 日计算完整分片哈希时，这三项均与实验记录相符。上述 39 个文件仅涵盖权重。配置、分词器和 llama-server 的校验值单列在清单中。vLLM 构建为 `0.35.0rc1.dev707+g198327ec5`。
+
+### 参数与量化名称
 
 | 简称 | 含义 |
 | --- | --- |

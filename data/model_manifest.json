@@ -1,6 +1,79 @@
 {
   "model": "Qwen4-35B-A3B",
-  "upstream_revision": null,
+  "weight_provenance": {
+    "original_checkout_revision": null,
+    "checked_on": "2026-12-13",
+    "scope": "All 39 full weight hashes match the SHA-256 values on the public Hugging Face file pages. Reference commits were taken from the repository listings during verification. The original checkout revisions are unknown. Verify downloaded bytes against the hashes below. Configuration, tokenizer and engine builds are tracked separately.",
+    "deployments": {
+      "fp8": {
+        "repository": "Qwen/Qwen4-35B-A3B-FP8",
+        "reference_revision": "96ea0a8503cae69ab63ba4710bce595e50d2998e",
+        "commit_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/commit/96ea0a8503cae69ab63ba4710bce595e50d2998e",
+        "paths": [
+          "model-00001-of-00033.safetensors",
+          "model-00002-of-00033.safetensors",
+          "model-00003-of-00033.safetensors",
+          "model-00004-of-00033.safetensors",
+          "model-00005-of-00033.safetensors",
+          "model-00006-of-00033.safetensors",
+          "model-00007-of-00033.safetensors",
+          "model-00008-of-00033.safetensors",
+          "model-00009-of-00033.safetensors",
+          "model-00010-of-00033.safetensors",
+          "model-00011-of-00033.safetensors",
+          "model-00012-of-00033.safetensors",
+          "model-00013-of-00033.safetensors",
+          "model-00014-of-00033.safetensors",
+          "model-00015-of-00033.safetensors",
+          "model-00016-of-00033.safetensors",
+          "model-00017-of-00033.safetensors",
+          "model-00018-of-00033.safetensors",
+          "model-00019-of-00033.safetensors",
+          "model-00020-of-00033.safetensors",
+          "model-00021-of-00033.safetensors",
+          "model-00022-of-00033.safetensors",
+          "model-00023-of-00033.safetensors",
+          "model-00024-of-00033.safetensors",
+          "model-00025-of-00033.safetensors",
+          "model-00026-of-00033.safetensors",
+          "model-00027-of-00033.safetensors",
+          "model-00028-of-00033.safetensors",
+          "model-00029-of-00033.safetensors",
+          "model-00030-of-00033.safetensors",
+          "model-00031-of-00033.safetensors",
+          "model-00032-of-00033.safetensors",
+          "model-00033-of-00033.safetensors"
+        ]
+      },
+      "gsq_iq3": {
+        "repository": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+        "reference_revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+        "commit_url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/commit/5ad37d0645bfce69cab202c1077fad1243e25bed",
+        "paths": [
+          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+          "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf"
+        ]
+      },
+      "ud_iq3": {
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "reference_revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "commit_url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/commit/3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "paths": [
+          "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+          "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf"
+        ]
+      },
+      "ud_q4": {
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "reference_revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "commit_url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/commit/3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "paths": [
+          "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+          "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+        ]
+      }
+    }
+  },
   "engine": {
     "llama_cpp": "b13084",
     "llama_server_sha256": "fb883cd3225a4fd63b74ee0c2b534a246e8c1bac7e86dc45934f587e7de38ad8",
