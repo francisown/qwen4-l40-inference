@@ -1,10 +1,10 @@
 # 实验复现指南
 
-[阅读报告](REPORT.md) · [仓库首页](README.md)
+**中文** · [English](REPRODUCE.en.md)　｜　[阅读报告](REPORT.md) · [仓库首页](README.md)
 
 ## 1. 复算公开记录
 
-使用 Python 3.10+ 执行 `python -m tools.analyze` 和 `python -m unittest discover -s tests -v`。无需安装推理引擎。下表说明每份数据可以核查的结论。
+使用 Python 3.10+ 执行 `python -m tools.analyze` 和 `python -m unittest discover -s tests -v`。无需安装推理引擎。运行 `python -m tools.figure` 可以从实测数据重新生成中英文图表。下表说明每份数据可以核查的结论。
 
 | 文件 | 数据含义 |
 |---|---|

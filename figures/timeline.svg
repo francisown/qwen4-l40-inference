@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 335" role="img" aria-labelledby="title description">
+<title id="title">同一条短请求，读者要等多久才能看完？</title><desc id="description">限制长文并发时，首字 1.76 秒，答完 6.35 秒。保护短请求时，首字 0.13 秒，答完 1.84 秒。</desc>
+<rect width="960" height="335" rx="14" fill="#f4f8f8"/>
+<g font-family="system-ui,Segoe UI,Microsoft YaHei,sans-serif" font-size="17" fill="#173547">
+<text x="32" y="43" font-size="23" font-weight="700">同一条短请求，读者要等多久才能看完？</text>
+<text x="926" y="42" fill="#496477" text-anchor="end">FP8   /   输入 512 · 输出 128</text>
+<rect x="33" y="70" width="16" height="16" rx="3" fill="#486686"/>
+<text x="58" y="84">等待首字</text>
+<rect x="281" y="70" width="16" height="16" rx="3" fill="#007569"/>
+<text x="306" y="84">从首字到答完</text>
+<path d="M204 124V276" stroke="#d2e1e2"/>
+<text x="204" y="306" text-anchor="middle" fill="#4a6776">0 s</text>
+<path d="M299 124V276" stroke="#d2e1e2"/>
+<text x="299" y="306" text-anchor="middle" fill="#4a6776">1 s</text>
+<path d="M394 124V276" stroke="#d2e1e2"/>
+<text x="394" y="306" text-anchor="middle" fill="#4a6776">2 s</text>
+<path d="M489 124V276" stroke="#d2e1e2"/>
+<text x="489" y="306" text-anchor="middle" fill="#4a6776">3 s</text>
+<path d="M584 124V276" stroke="#d2e1e2"/>
+<text x="584" y="306" text-anchor="middle" fill="#4a6776">4 s</text>
+<path d="M679 124V276" stroke="#d2e1e2"/>
+<text x="679" y="306" text-anchor="middle" fill="#4a6776">5 s</text>
+<path d="M774 124V276" stroke="#d2e1e2"/>
+<text x="774" y="306" text-anchor="middle" fill="#4a6776">6 s</text>
+<path d="M869 124V276" stroke="#d2e1e2"/>
+<text x="869" y="306" text-anchor="middle" fill="#4a6776">7 s</text>
+<path d="M679 123V276" stroke="#a65e25" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="679" y="112" text-anchor="middle" fill="#8e4d19">5 秒答完目标</text>
+<text x="32" y="169" font-weight="600">长文并发限 1</text>
+<rect x="204" y="151" width="167.29" height="24" fill="#486686"/>
+<rect x="371.29" y="151" width="436.03" height="24" fill="#007569"/>
+<path d="M371.29 147v32" stroke="#fff" stroke-width="2"/>
+<text x="371.29" y="141" font-size="16" text-anchor="middle" fill="#354f6a">1.76 s</text>
+<text x="818.31" y="170" font-weight="700" fill="#006356" font-size="19">6.35 s</text>
+<text x="32" y="253" font-weight="600">优先完成短请求</text>
+<rect x="204" y="235" width="11.88" height="24" fill="#486686"/>
+<rect x="215.88" y="235" width="163.13" height="24" fill="#007569"/>
+<path d="M215.88 231v32" stroke="#fff" stroke-width="2"/>
+<text x="215.88" y="225" font-size="16" text-anchor="middle" fill="#354f6a">0.13 s</text>
+<text x="390.01" y="254" font-weight="700" fill="#006356" font-size="19">1.84 s</text>
+</g></svg>

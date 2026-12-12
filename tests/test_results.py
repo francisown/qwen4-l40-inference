@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from serving.fifo import LongAdmission
 from tools.analyze import DATA, changes, kernels, quality, read, summarize, traffic
-from tools.figure import render
+from tools.figure import render, timeline
 from tools.replay import completion, inputs, schedule
 
 
@@ -32,7 +32,35 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(len(read("traffic")), 480)
         with patch("builtins.print"):
             kernels()
-        self.assertEqual(render(), (DATA.parent / "figures/ttft.svg").read_text(encoding="utf8"))
+
+    def test_report_charts(self):
+        for filename, draw in (("ttft", render), ("timeline", timeline)):
+            for suffix in ("", ".en"):
+                path = DATA.parent / "figures" / f"{filename}{suffix}.svg"
+                self.assertEqual(draw(en=bool(suffix)), path.read_text(encoding="utf8"))
+
+    def test_deadlines_and_tail(self):
+        short = [
+            r
+            for r in read("traffic")
+            if r["scenario"] == "fixed" and r["kind"] == "short" and r["arm"] == "one_long"
+        ]
+        early = [r for r in short if float(r["ttft_s"]) <= 2]
+        self.assertEqual(len(early), 19)
+        self.assertEqual(sum(float(r["e2e_s"]) > 5 for r in early), 8)
+        for arm, late_count in (("fp8_base", 2), ("fp8_policy", 0)):
+            for run in ("1", "2", "3"):
+                times = [
+                    float(r["ttft_s"])
+                    for r in read("latency")
+                    if r["arm"] == arm
+                    and r["run"] == run
+                    and r["input_tokens"] == "512"
+                    and r["concurrency"] == "8"
+                    and r["experiment"] == "deployment"
+                ]
+                self.assertEqual(len(times), 16)
+                self.assertEqual(sum(t > 2 for t in times), late_count)
 
     def test_inputs(self):
         prompts = inputs()

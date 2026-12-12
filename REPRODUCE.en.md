@@ -1,0 +1,105 @@
+# Reproducing the Qwen4 experiments
+
+[中文](REPRODUCE.md) · **English**　|　[Full report](REPORT.en.md) · [Project overview](README.en.md)
+
+## 1. Verify the published measurements
+
+Run `python -m tools.analyze` and `python -m unittest discover -s tests -v` with Python 3.10 or later. Both commands use only the standard library. Run `python -m tools.figure` to regenerate the English and Chinese charts.
+
+| Files | What they contain |
+|---|---|
+| [batches.csv](data/batches.csv) · [latency.csv](data/latency.csv) | The first six columns identify a batch. `wall_s` covers the whole batch. `index` identifies a prompt. Timings are in seconds. GPU memory is sampled during deployment runs and measured after warmup for the paired and selective experiments. |
+| [inputs.json.gz](data/inputs.json.gz) | Synthetic token IDs grouped by prompt length and mixed traffic. Single-request tests use the first entries in each group. A 256-token prompt takes the first 256 tokens from the 512 group. |
+| [micro.csv](data/micro.csv) · [profiles.json](data/profiles.json) | Per-trial median kernel times, register counts, output SHA256 digests, selected IQ3_S rows from Nsight, and SHA256 digests of the original traces. |
+| [startup.json](data/startup.json) | Time to first text in milliseconds for the first warmup request after each restart, with 1,024 input and 12 output tokens. |
+| [quality.csv](data/quality.csv) | Per-item scores and answer digests. The deployment tasks ran once. The serial and concurrent sets checked the CUDA variants separately. |
+| [traffic.csv](data/traffic.csv) | Arrival times, admission waits, and end-to-end metrics. Each run repeats the same `wall_s` on every row. Use it once per run. The fixed-length workload has no correctness label. |
+| [cache.csv](data/cache.csv) · [capacity.json](data/capacity.json) | Paired tests with a changed question, an additional turn, and an edit near the start of a document. The 324K shared-pool measurements are separate. |
+| [projection.csv](data/projection.csv) · [projection_service.csv](data/projection_service.csv) | Triton shape screening and three service runs. The plugin switch is the only intended difference between policy and kernel. |
+
+The published records let you recompute timings, aggregate grades, and compare digests. Regrading individual answers or reconstructing FP32 matrices requires the originals. The repository excludes model weights, third-party questions, original answers, long-document tasks, server logs, and binary traces. For GPU experiments, supply the matching models, engines, and their dependencies.
+
+## 2. Build and check the CUDA variants
+
+The target is Linux, one SM89 L40, NVCC 13.0.88, and a shared CUDA build of [llama.cpp](https://github.com/ggml-org/llama.cpp) b13084. Keep the source tree and compiled objects. The builder reads `compile_commands.json` and `link.txt` from a CMake Unix Makefiles build. It verifies four upstream file digests. If they differ, review the source changes and ABI before proceeding. Use the same CUDA toolchain for both builds. Make sure nvcc, shared libraries, and the Python dependencies for gguf-py are available.
+
+```bash
+# Set LL to the source tree, MODEL to the first GSQ-RCO IQ3_XXS shard, and NGRAM to its Q8_0 table.
+cmake -S "$LL" -B "$LL/build" -G "Unix Makefiles" \
+  -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=89 -DBUILD_SHARED_LIBS=ON \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build "$LL/build" --target llama-server -j 8
+export LD_LIBRARY_PATH="$LL/build/bin:${LD_LIBRARY_PATH:-}"
+export PYTHONPATH="$LL/gguf-py:${PYTHONPATH:-}"
+python cuda/build.py "$LL" "$LL/build"
+python cuda/compare.py "$MODEL" > runs-micro.csv
+```
+
+Outputs go into a fresh build directory. To rebuild in another directory, pass `--output` to build.py and the matching `--build` to compare.py. The reference and packed targets are microbenchmarks. The full and gate targets are private backend libraries. Select the library only for the service under test. The installed library stays intact.
+
+The comparison script reads offsets for the layer 0 down projection and layer 7 gate matrix from the GGUF. Two routing distributions, seeds 1031 and 1139, input lengths 256/512/1024, six tile widths, and two matrices give 144 pairs. The execution order reverses between seeds. The script compares the raw FP32 output bytes in a temporary directory.
+
+## 3. Launch GSQ-RCO IQ3 and replay the workload
+
+Run one server at a time in the foreground. Wait for readiness, then run the client in a second terminal. Keep the unauthenticated inference service on localhost.
+
+```bash
+serve_iq3() {
+  "$LL/build/bin/llama-server" -m "$MODEL" --ple "$NGRAM" \
+    -ngl 99 -c 524288 --parallel 8 --no-kv-unified -ctk q8_0 -ctv q8_0 \
+    -fa on -b 2048 -ub "${UBATCH:-1024}" -t 24 -tb 24 --jinja \
+    --reasoning-effort off --host 127.0.0.1 --port 8027 --metrics \
+    --cache-ram 0 --no-cache-idle-slots --slot-prompt-similarity 0 \
+    --no-context-shift --spec-type none
+}
+# Installed library
+serve_iq3
+# Stop the previous server and run one variant at a time.
+LD_LIBRARY_PATH="$PWD/build/full:$LD_LIBRARY_PATH" L40_PAIR_GSQ=1 serve_iq3
+LD_LIBRARY_PATH="$PWD/build/gate:$LD_LIBRARY_PATH" L40_PAIR_GSQ=1 serve_iq3
+```
+
+Look for `L40_PAIR pack` and `L40_PAIR launch` in the service log. The installed, full, and gate configurations should pack 0, 63, and 34 tensors respectively. If the counts differ, check the library actually loaded, upstream build, model type, and free GPU memory. Use one immutable model per process. The backend avoids new copies during graph capture, leaves 3 GiB of headroom at allocation time, and caches at most 66 tensors. Restart with the installed library to revert.
+
+```bash
+python -m tools.replay --length 4096 --output 32 --concurrency 1 --count 8
+python -m tools.replay --length 4096 --output 128 --concurrency 8 --count 8
+```
+
+Add `--save runs/case.json` to record a result. The standalone client makes one warmup request by default. For the formal CUDA protocol, warm the server at 1,024, 512, 256, and 4,096 input tokens in order, with 12 outputs each. Before each single-request batch, warm it once more with eight output tokens. Use `--skip-warmup` if warmup is complete. Match counts and lengths to the batch records.
+
+- **paired** runs stock / pair, then pair / stock, then stock / pair. Stock uses the installed library and pair uses full.
+- **selective** starts with stock / pair / pairgate and rotates one position left per run. Pairgate uses gate.
+- **deployment** uses the installed library. Set the micro-batch to 512 for gsq_iq3 and 1,024 for gsq_iq3_batch. The gsq_iq3_mtp setup uses 1,024 and replaces `--spec-type none` with `--spec-type draft-mtp --spec-draft-n-max 3`. For ud_iq3 and ud_q4, use the corresponding Unsloth GGUF, its IQ4_NL auxiliary table, and micro-batch 512. The _q8 suffix identifies an auxiliary-table control.
+
+Capture Nsight separately. Run the full library with `L40_PAIR_GSQ=0` and `1` in separate processes. After warmup, trace CUDA Graph nodes for eight concurrent requests, each with 4,096 input and 128 output tokens. In `cuda_gpu_kern_sum`, match quantization type 21, tile width, and instance counts for `mul_mat_q` and `l40_pair_mmq`. Disable profiling for throughput measurements.
+
+## 4. Run vLLM and mixed traffic
+
+The experiments used [vLLM](https://github.com/vllm-project/vllm) 0.35.0rc1.dev707 with a matching Qwen4 FP8 model, configuration, and tokenizer. Check that the local engine supports this model and the options below. The original installation was prepared for this model. The repository does not provision an entire engine environment.
+
+```bash
+vllm serve "$FP8" --host 127.0.0.1 --port 8017 --served-model-name qwen \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 4096 \
+  --gpu-memory-utilization 0.95 --kv-cache-dtype nvfp4 \
+  --attention-config.indexer_kv_dtype fp8 --no-enable-prefix-caching \
+  --reasoning-parser qwen4 --enable-auto-tool-choice --tool-call-parser qwen4 \
+  --speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}' \
+  --generation-config vllm --language-model-only
+```
+
+The original setup allowed audited local model code to run. Review the actual model code before adding `--trust-remote-code` if your environment requires it. Set the budget to 8,192 for fp8_base and 4,096 for fp8_policy. Both retain MTP-3 and NVFP4 KV. After the service is ready, run the following commands.
+
+```bash
+python -m tools.replay --url http://127.0.0.1:8017 --model qwen \
+  --length 512 --output 512 --count 16 --concurrency 8
+python -m tools.replay --url http://127.0.0.1:8017 --model qwen --mixed guarded
+```
+
+The `--mixed` option overrides fixed-batch settings and schedules 16 short and four long prompts, each generating 128 tokens. Start with direct, one_long, and guarded in that order, then rotate the order for each run. The auto variant explores switching based on recent arrivals. Natural chat used a separate scored task set. The published records support checking deadlines and scores. The standalone client replays fixed-length requests.
+
+## 5. Optional projection plugin
+
+Install with `python -m pip install --no-deps ./projection` in the matching vLLM, PyTorch, and Triton environment. Registration uses the vLLM general_plugins entry point. Set `L40_ENABLE_SKINNY=1` only in the test process. The plugin defaults to its bundled [plans.json](projection/plans.json). Check the service log for `L40_SKINNY` installation records. The internal model imports depend on the tested engine build. Unset the variable and restart to disable the plugin.
+
+Profiling, deployment, paired, selective, and traffic tests have separate baselines. The public code consolidates build paths, command-line options, and error handling. The reported timings come from the formal runs. Later smoke checks with the packaged code only verified library loading and complete responses.
