@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 970 438" role="img" aria-labelledby="title description">
+<title id="title">同一输入下，首字等待缩短了多少</title>
+<desc id="description">每行是三轮配对结果。横线为最小到最大值，圆点为中位数，越靠右表示节省越多。</desc>
+<rect width="970" height="438" rx="12" fill="#f3f7f8"/>
+<g font-family="system-ui,Microsoft YaHei,sans-serif" font-size="16" fill="#193844">
+<text x="32" y="42" font-weight="700" font-size="23">首字等待缩短幅度</text>
+<text x="935" y="40" text-anchor="end" fill="#456372">黎曼 IQ3　/　63 个张量重排　/　单卡 L40</text>
+<text x="32" y="92" fill="#466572">输入 / 输出 · 并发</text>
+<text x="932" y="92" fill="#466572" text-anchor="end">中位数</text>
+<text x="244" y="92" text-anchor="middle" fill="#466572">0%</text><path d="M244 108V368" stroke="#d6e2e5"/>
+<text x="358" y="92" text-anchor="middle" fill="#466572">2%</text><path d="M358 108V368" stroke="#d6e2e5"/>
+<text x="472" y="92" text-anchor="middle" fill="#466572">4%</text><path d="M472 108V368" stroke="#d6e2e5"/>
+<text x="586" y="92" text-anchor="middle" fill="#466572">6%</text><path d="M586 108V368" stroke="#d6e2e5"/>
+<text x="700" y="92" text-anchor="middle" fill="#466572">8%</text><path d="M700 108V368" stroke="#d6e2e5"/>
+<text x="814" y="92" text-anchor="middle" fill="#466572">10%</text><path d="M814 108V368" stroke="#d6e2e5"/>
+<text x="32" y="135">256 / 32 · 1</text>
+<path d="M692.4 129H749.8" stroke="#007369" stroke-width="6" stroke-linecap="round" opacity=".48"/>
+<circle cx="709.8" cy="129" r="8" fill="#007369" stroke="#fff" stroke-width="2"/>
+<text x="932" y="135" fill="#007369" text-anchor="end" font-weight="700">8.2%</text>
+<text x="32" y="178">512 / 32 · 1</text>
+<path d="M635.2 172H697.0" stroke="#007369" stroke-width="6" stroke-linecap="round" opacity=".48"/>
+<circle cx="647.6" cy="172" r="8" fill="#007369" stroke="#fff" stroke-width="2"/>
+<text x="932" y="178" fill="#007369" text-anchor="end" font-weight="700">7.1%</text>
+<text x="32" y="221">4,096 / 32 · 1</text>
+<path d="M531.1 215H575.2" stroke="#007369" stroke-width="6" stroke-linecap="round" opacity=".48"/>
+<circle cx="566.7" cy="215" r="8" fill="#007369" stroke="#fff" stroke-width="2"/>
+<text x="932" y="221" fill="#007369" text-anchor="end" font-weight="700">5.7%</text>
+<text x="32" y="264">32,768 / 32 · 1</text>
+<path d="M521.0 258H641.9" stroke="#007369" stroke-width="6" stroke-linecap="round" opacity=".48"/>
+<circle cx="576.7" cy="258" r="8" fill="#007369" stroke="#fff" stroke-width="2"/>
+<text x="932" y="264" fill="#007369" text-anchor="end" font-weight="700">5.8%</text>
+<text x="32" y="307">512 / 128 · 8</text>
+<path d="M493.2 301H711.1" stroke="#315e9d" stroke-width="6" stroke-linecap="round" opacity=".48"/>
+<circle cx="542.1" cy="301" r="8" fill="#315e9d" stroke="#fff" stroke-width="2"/>
+<text x="932" y="307" fill="#315e9d" text-anchor="end" font-weight="700">5.2%</text>
+<text x="32" y="350">4,096 / 128 · 8</text>
+<path d="M523.9 344H535.0" stroke="#315e9d" stroke-width="6" stroke-linecap="round" opacity=".48"/>
+<circle cx="528.6" cy="344" r="8" fill="#315e9d" stroke="#fff" stroke-width="2"/>
+<text x="932" y="350" fill="#315e9d" text-anchor="end" font-weight="700">5.0%</text>
+<text x="32" y="408" fill="#466572">圆点为三轮配对中位数，横线为实测最小值至最大值。32K 每轮仅两条请求。</text></g></svg>

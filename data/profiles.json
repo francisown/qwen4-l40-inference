@@ -1,0 +1,56 @@
+{
+  "off": {
+    "sha256": "f82c7b9a4be1b1e9ce1a289306a51a3b0ed922070323857623ce4cb726a7a56f",
+    "kernels": [
+      {
+        "Time (%)": "11.0",
+        "Total Time (ns)": "682385501",
+        "Instances": "2016",
+        "Avg (ns)": "338484.9",
+        "Med (ns)": "337571.0",
+        "Min (ns)": "300388",
+        "Max (ns)": "382595",
+        "StdDev (ns)": "15444.8",
+        "Name": "void mul_mat_q<(ggml_type)21, (int)32, (bool)0, (ggml_prec)30, (bool)0, (bool)0>(const char *, const char *, const int *, const int *, const ggml_cuda_mm_id_tile_spec *, float *, float *, const float *, ggml_glu_op, float, const float *, const float *, uint3, int, int, int, int, int, uint3, uint3, int, int, int, uint3, uint3, int, int, int, uint3)"
+      },
+      {
+        "Time (%)": "0.1",
+        "Total Time (ns)": "6537601",
+        "Instances": "63",
+        "Avg (ns)": "103771.4",
+        "Med (ns)": "101633.0",
+        "Min (ns)": "73089",
+        "Max (ns)": "157442",
+        "StdDev (ns)": "19702.6",
+        "Name": "void mul_mat_q<(ggml_type)21, (int)8, (bool)0, (ggml_prec)30, (bool)0, (bool)0>(const char *, const char *, const int *, const int *, const ggml_cuda_mm_id_tile_spec *, float *, float *, const float *, ggml_glu_op, float, const float *, const float *, uint3, int, int, int, int, int, uint3, uint3, int, int, int, uint3, uint3, int, int, int, uint3)"
+      }
+    ]
+  },
+  "pair": {
+    "sha256": "ed1ff53bc56f37a1fde395be37febea06b01619f3b95b3fc6f31478cfb1708d3",
+    "kernels": [
+      {
+        "Time (%)": "8.4",
+        "Total Time (ns)": "499323436",
+        "Instances": "2016",
+        "Avg (ns)": "247680.3",
+        "Med (ns)": "241442.5",
+        "Min (ns)": "178722",
+        "Max (ns)": "321411",
+        "StdDev (ns)": "35815.1",
+        "Name": "void l40_pair_mmq<(ggml_type)21, (int)32, (bool)0, (ggml_prec)30, (bool)0, (bool)0>(const char *, const char *, const int *, const int *, const ggml_cuda_mm_id_tile_spec *, float *, float *, const float *, ggml_glu_op, float, const float *, const float *, uint3, int, int, int, int, int, uint3, uint3, int, int, int, uint3, uint3, int, int, int, uint3)"
+      },
+      {
+        "Time (%)": "0.1",
+        "Total Time (ns)": "5274002",
+        "Instances": "63",
+        "Avg (ns)": "83714.3",
+        "Med (ns)": "81665.0",
+        "Min (ns)": "64385",
+        "Max (ns)": "114337",
+        "StdDev (ns)": "11941.2",
+        "Name": "void l40_pair_mmq<(ggml_type)21, (int)8, (bool)0, (ggml_prec)30, (bool)0, (bool)0>(const char *, const char *, const int *, const int *, const ggml_cuda_mm_id_tile_spec *, float *, float *, const float *, ggml_glu_op, float, const float *, const float *, uint3, int, int, int, int, int, uint3, uint3, int, int, int, uint3, uint3, int, int, int, uint3)"
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "l40-projection"
+version = "0.1.0"
+description = "Opt-in small-M BF16 projection for the tested SM89 vLLM build"
+requires-python = ">=3.10"
+
+[project.entry-points."vllm.general_plugins"]
+l40_skinny = "l40_projection.plugin:register"
+
+[tool.setuptools]
+packages = ["l40_projection"]
+
+[tool.setuptools.package-dir]
+l40_projection = "."
+
+[tool.setuptools.package-data]
+l40_projection = ["plans.json"]

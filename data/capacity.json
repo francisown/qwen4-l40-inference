@@ -1,0 +1,49 @@
+{
+  "context_total": 331776,
+  "parallel": 8,
+  "kv_unified": true,
+  "workloads": {
+    "in300_out300_c8": {
+      "input_tokens": 300,
+      "output_tokens": 300,
+      "concurrency": 8,
+      "throughput_rounds": [
+        388.74230414071747,
+        399.18198728569683,
+        406.72708886164014
+      ],
+      "throughput_median": 399.18198728569683,
+      "all_repetitions_at_least_300": true,
+      "ttft_s_p50": 0.5413155686110258,
+      "ttft_s_p95": 0.8672938831150532,
+      "e2e_s_p50": 5.9833971951156855,
+      "observed_gpu_memory_MiB": 21139.0
+    },
+    "in512_out512_c8": {
+      "input_tokens": 512,
+      "output_tokens": 512,
+      "concurrency": 8,
+      "throughput_rounds": [
+        412.30160884478516,
+        413.7920995827384,
+        413.15448461494407
+      ],
+      "throughput_median": 413.15448461494407,
+      "all_repetitions_at_least_300": true,
+      "ttft_s_p50": 0.5185999609529972,
+      "ttft_s_p95": 1.1293375976383686,
+      "e2e_s_p50": 9.935264814645052,
+      "observed_gpu_memory_MiB": 21139.0
+    }
+  },
+  "long_probe": {
+    "input_tokens": 330752,
+    "output_tokens": 512,
+    "concurrency": 1,
+    "out_tok_s": 6.000714784705824,
+    "ttft_s_p50": 79.790028616786,
+    "e2e_s_p50": 85.30645044334233,
+    "memory.used": 21139.0,
+    "client_decode_tok_s": 92.95828589861948
+  }
+}
