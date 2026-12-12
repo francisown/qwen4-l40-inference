@@ -1,6 +1,6 @@
 # Optimizing Qwen4 on a single NVIDIA L40
 
-[中文](REPORT.md) · **English**　|　[Project overview](README.en.md) · [Reproduction guide](REPRODUCE.en.md)
+[中文](REPORT.md) · **English**　|　[Project overview](README.en.md) · [Reproduction guide](REPRODUCE.en.md) · [English PDF](reports/Qwen4-L40.en.pdf)
 
 **Qwen4-35B-A3B　·　1 × NVIDIA L40　·　December 2026**
 
@@ -10,11 +10,13 @@ I changed when long prompts could enter the engine. With the same prompt and the
 
 ![Time to first text and completion for the 14th short request in the second run](figures/timeline.en.svg)
 
-I followed the request from the queue to the GPU, changing one layer at a time in three independent experiments.
+I followed a request from the queue to the GPU. 1K means 1,024 tokens. Each row compares one change with its own control at the same load. Throughput counts output tokens per second across the batch. Time to first text (TTFT) starts at submission.
 
-- **Request admission.** With short questions and long documents competing for the GPU, the number of short replies that finished on time rose from 11/48 to 48/48. Document users waited longer.
-- **Engine scheduling.** Halving the token budget raised aggregate throughput from 490 to 598 tok/s for short FP8 requests. Long answers streamed more slowly on long prompts.
-- **GPU kernel.** I rewrote the CUDA weight loader for GSQ-RCO IQ3. The target kernel took 26.8% less time. For a single 4K-token prompt, the first text arrived 34 ms earlier.
+| Change | Workload and metric | Control | After | Trade-off |
+|---|---|---:|---:|---|
+| Let short replies finish | FP8 mixed traffic, short replies on time | 11/48 | **48/48** | Long p95 completion rose 2.75 s |
+| Halve the step budget | FP8, 512 in and out, concurrency 8 | 490.1 tok/s | **597.8 tok/s** | Slower streaming at 32K |
+| Repack 63 tensors in CUDA | GSQ-RCO IQ3, 4K in, 32 out, single TTFT | 608 ms | **574 ms** | 8.37 GiB extra GPU memory |
 
 ## 1. Does a faster reply mean a faster service?
 
@@ -28,11 +30,11 @@ Sending everything straight to the engine gave the highest aggregate throughput.
 
 Short requests go straight through. For prompts of at least 32K tokens, my queue watches for a burst of short arrivals. It gives active short replies time to finish and waits for 0.4 seconds without a new short arrival before releasing long work. A seven-second age limit prevents the policy from deferring a long request indefinitely. The engine can still queue it after release.
 
-| Policy on the same traffic | Short requests on time | Short p95 completion | Long p95 completion | Total output rate |
-|---|---:|---:|---:|---:|
-| Direct to engine | 0/48 | 12.99 s | 13.21 s | 155.3 tok/s |
-| One long request at a time | 11/48 | 7.06 s | 15.11 s | 141.4 tok/s |
-| Let short replies finish | **48/48** | **2.38 s** | 17.86 s | 139.5 tok/s |
+| Admission | On time | Short TTFT p95 (s) | Short E2E p95 (s) | Long E2E p95 (s) | Total tok/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0/48 | 11.30 | 12.99 | 13.21 | 155.3 |
+| One long at a time | 11/48 | 2.79 | 7.06 | 15.11 | 141.4 |
+| Short priority | **48/48** | **0.29** | **2.38** | 17.86 | 139.5 |
 
 Compared with the one-long-request limit, short-request priority cut p95 time to first text from 2.79 to 0.29 seconds. Long requests took an extra 2.75 seconds at p95. **I would use this policy when the short requests are interactive and the documents are background jobs.** If both groups are waiting at the screen, I would set a deadline for long requests as well and evaluate both together.
 
@@ -65,10 +67,7 @@ I held the FP8 weights, 64K request limit, eight running sequences, MTP-3, and N
 
 With 32K-token prompts, throughput rose only from 125.1 to 129.5 tok/s. Median time per output token increased from 17.49 to 25.77 ms. A person reading the stream would see new text arrive more slowly. I would start at 4,096 for short questions. For long documents where people read as the answer streams, I would keep 8,192 in the comparison and measure both token cadence and completion time.
 
-<details>
-<summary>Throughput, time to first text, and tail latency for 512 to 60K input tokens</summary>
-
-Eight concurrent requests, 512 output tokens each. Arrows run from a budget of 8,192 to 4,096. Rates are aggregate output tokens per second. Client timing starts when the local request is sent.
+Each request generated 512 tokens at concurrency eight. Arrows compare budgets of 8,192 and 4,096. TPOT estimates the average interval per output token after the first. p50 is the median and p95 describes the slower end of the sample.
 
 | Input | Total tok/s | TTFT p50 s | TTFT p95 s | TPOT p50 ms | Completion p95 s |
 |---|---:|---:|---:|---:|---:|
@@ -76,6 +75,9 @@ Eight concurrent requests, 512 output tokens each. Arrows run from a budget of 8
 | 4K | 385.3 → 420.8 | 1.33 → 0.87 | 7.48 → 2.72 | 14.81 → 15.17 | 15.75 → 11.79 |
 | 32K | 125.1 → 129.5 | 11.35 → 11.81 | 27.68 → 27.55 | 17.49 → 25.77 | 32.73 → 31.60 |
 | 60K | 73.0 → 79.2 | 26.20 → 22.18 | 52.65 → 47.83 | 27.58 → 39.03 | 56.88 → 52.01 |
+
+<details>
+<summary>Run-by-run throughput changes and measurements</summary>
 
 At 512 input tokens, the three throughput gains were 16.9%, 31.3%, and 20.3%. Look for `fp8_base` and `fp8_policy` in the [batch records](data/batches.csv) and [request timings](data/latency.csv).
 
@@ -107,7 +109,7 @@ I implemented two pieces of CUDA code. On first use, a kernel packs two codes pe
 
 **Check what ran in the engine.** I sent eight concurrent requests with 4K input tokens and 128 output tokens each. Nsight recorded 2,016 IQ3_S calls at the same tile width on each path. Mean time per call fell from 338.5 to 247.7 µs, a **26.8% reduction**. That saved about 183 ms of cumulative GPU kernel time across the batch.
 
-**Turn the profiler off and measure the user experience.** On the same eight-request workload, aggregate throughput rose from 133.4 to 138.0 tok/s. For a single 4K prompt with 32 output tokens, time to first text fell from **608 to 574 ms**. Each subsequent token still took about 8 ms. Most of the benefit came while reading the prompt. That phase accounts for a smaller share of the total as answers get longer.
+**Turn the profiler off and measure the user experience.** On the same eight-request workload, aggregate throughput rose from 133.4 to 138.0 tok/s, a median paired gain of **3.93%**. For a single 4K prompt with 32 output tokens, time to first text fell from **608 to 574 ms**. Each subsequent token still took about 8 ms. Most of the benefit came while reading the prompt. That phase accounts for a smaller share of the total as answers get longer.
 
 ![Reduction in time to first text across six workloads, with the range of three paired runs](figures/ttft.en.svg)
 
@@ -155,9 +157,6 @@ I compared four deployments on identical prompts with 512 output tokens each. At
 
 The deployments differ in their engines, auxiliary tables, and cache formats as well as their weight formats. I use these comparisons to choose a deployment. To attribute a gain to a specific change, I keep the weights fixed.
 
-<details>
-<summary>Original deployment rates at 512, 4K, 32K, and 60K input tokens</summary>
-
 Each cell gives single-request throughput / aggregate throughput at concurrency eight in tok/s. Original means the quantized setup before tuning. The GGUFs use mixed quantization. Q4 names a weight format. NVFP4 is the KV cache format in the FP8 deployment. No separate FP4-weight or full-model BF16 baseline was tested.
 
 | Deployment | 512 | 4K | 32K | 60K |
@@ -166,6 +165,9 @@ Each cell gives single-request throughput / aggregate throughput at concurrency 
 | Unsloth IQ3 | 121.6 / 409.5 | 103.0 / 258.0 | 49.8 / 63.3 | 32.9 / 36.1 |
 | Unsloth Q4 | 114.9 / 376.4 | 98.6 / 246.2 | 50.4 / 64.8 | 33.7 / 37.3 |
 | FP8 | 162.8 / 490.1 | 145.5 / 385.3 | 84.0 / 125.1 | 58.3 / 73.0 |
+
+<details>
+<summary>Engines, auxiliary tables, and caches for each baseline</summary>
 
 All three GGUF setups ran llama.cpp at micro-batch 512 with MTP off. GSQ-RCO IQ3_XXS used a Q8_0 auxiliary table. Unsloth UD-IQ3_XXS and UD-Q4_K_M used their respective IQ4_NL tables. FP8 ran vLLM with a CPU FP8 table, NVFP4 KV, MTP-3, and an 8,192-token budget.
 
@@ -198,9 +200,6 @@ Changing only the IQ3 micro-batch or only the FP8 token budget preserved the exa
 
 I checked the CUDA change separately. The original library and both optimized variants produced identical text for 110 structured questions and 12 long-document questions, **including the 25 answers the original got wrong**. With concurrent requests, even repeated runs of the same configuration can differ. Exact matrix outputs are useful numerical evidence, but they cannot guarantee identical concurrent conversations.
 
-<details>
-<summary>Math, strict JSON, long-document, and concurrent quality checks</summary>
-
 I ran 200 GSM8K math questions, 110 structured questions, and 12 long-document chat questions sequentially. There were four long questions each at about 8K, 32K, and 60K tokens. Strict JSON required a natural stop and a direct parse to the expected object.
 
 | Configuration | Math / 200 | Structured / 110 | Long / 12 |
@@ -215,15 +214,24 @@ I ran 200 GSM8K math questions, 110 structured questions, and 12 long-document c
 
 After stripping Markdown code fences, all deployments scored 12/12 on the long questions. Formatting accounted for some failures. This small set cannot establish a general accuracy ranking.
 
+<details>
+<summary>Two concurrent quality runs and per-item records</summary>
+
 In two runs at concurrency eight, the original CUDA library scored 84 and 83 on the short questions, and the full optimized library scored 84 and 84. On 24 inventory questions with 3,961 input tokens each, the scores were 23 and 23 for the original and 24 and 23 for the full variant. [Per-item scores and output hashes](data/quality.csv)
 
 </details>
 
 ### What does “324K context, concurrency eight, 300 tok/s” mean?
 
-All three numbers can coexist. With a shared 324K context pool on GSQ-RCO IQ3, eight concurrent requests of 300 tokens in and 300 out reached **399.2 tok/s** in the median run. The 324K figure describes capacity shared by eight slots.
+I configured a 324K context pool shared by eight GSQ-RCO IQ3 slots. The short workloads each ran three times. The last row is one document that filled most of the pool. Throughput includes the time spent processing the prompt.
 
-I then sent a single prompt containing 330,752 tokens, about 323K. The first text took **79.79 seconds**. Generation of the next 512 tokens ran at about 93 tok/s, but the whole request took 85.31 seconds, averaging only 6.0 tok/s. For someone opening the document for the first time, the initial 80 seconds dominate the experience.
+| Input per request | Output | Concurrency | TTFT p50 | E2E p50 | Total throughput |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 300 | 300 | 8 | 0.54 s | 5.98 s | 399.2 tok/s |
+| 512 | 512 | 8 | 0.52 s | 9.94 s | 413.2 tok/s |
+| 330,752 | 512 | 1 | 79.79 s | 85.31 s | 6.0 tok/s |
+
+**The 399.2 tok/s result used just 300 input tokens per request.** With an actual 323K prompt, generation after prefill still ran at about 93 tok/s, but the user waited nearly 80 seconds for the first text. Including prefill brought the average down to 6.0 tok/s.
 
 Follow-up questions have different economics. In a separate chat experiment, I kept the document fixed and changed only the final question. The server reused 329,782 tokens and processed just 1,029 again. Time to first text fell from 66.65 to 0.46 seconds. Editing the beginning of the document dropped reuse to zero and pushed the wait back to about 66 seconds. Three 60K documents showed a similar pattern, with median time to first text falling from 9.54 to 0.27 seconds.
 
