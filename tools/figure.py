@@ -1,5 +1,6 @@
-"""Regenerate the two bilingual report figures from the numerical release."""
+"""Regenerate the bilingual report figures from the numerical release."""
 
+import json
 from pathlib import Path
 from statistics import median
 
@@ -131,9 +132,109 @@ def render(en=False):
     return finish(parts)
 
 
+def mtp(en=False):
+    """MTP-3 medians and pooled nearest-rank p95 at identical 300-token prompts."""
+    groups = json.loads((Path(__file__).resolve().parents[1] / "data/controls.json").read_bytes())
+    title = "Throughput vs p95 TTFT with MTP-3" if en else "开启 MTP-3 后，吞吐与首字 p95 的取舍"
+    desc = (
+        "Higher and further left is preferable." if en else "越靠左上角，吞吐越高且尾部等待越短。"
+    )
+    p = canvas(title, desc, 244)
+    label = "p95 TTFT (s)" if en else "首字 p95（秒）"
+    p.append(f'<text x="925" y="42" text-anchor="end">{label} →</text>')
+
+    def x(v):
+        return 112 + 318 * (v - 0.5)
+
+    def y(v):
+        return 203 - 2.3 * (v - 385)
+
+    for tick in [400, 420, 440]:
+        z = y(tick)
+        p.append(
+            f'<path d="M112 {z}H907" stroke="#c3d5dc"/><text x="98" y="{z + 6}" text-anchor="end">{tick}</text>'
+        )
+    p.append('<text x="98" y="63" text-anchor="end" font-size="15">tok/s</text>')
+    for tick in [0.5, 1, 1.5, 2, 2.5, 3]:
+        z = x(tick)
+        p.append(
+            f'<path d="M{z} 68V205" stroke="#cfdee1"/><text x="{z}" y="229" text-anchor="middle">{tick}</text>'
+        )
+    for key, name in [
+        ("gsq_mtp3", "GSQ-RCO IQ3" if en else "黎曼 IQ3"),
+        ("ud_iq3_mtp3", "Unsloth IQ3"),
+        ("ud_q4_mtp3", "Unsloth Q4"),
+        ("fp8_on", "FP8"),
+    ]:
+        g = groups[key + ".300"]
+        u, v = x(g["p95"]), y(g["rate"])
+        side = -1 if key == "fp8_on" else 1
+        anchor = "end" if side < 0 else "start"
+        color = "#006d64" if side > 0 else "#9a471f"
+        p.append(
+            f'<circle cx="{u:.1f}" cy="{v:.1f}" r="7" stroke="#fff" stroke-width="2" fill="{color}"/>'
+        )
+        p.append(
+            f'<text x="{u + 13 * side:.1f}" y="{v + 6:.1f}" text-anchor="{anchor}" font-weight="600" fill="{color}">{name}</text>'
+        )
+    return finish(p)
+
+
+def cdf(en=False):
+    """Empirical distribution of time to first text over 48 requests per budget."""
+    title = (
+        "Share of requests with first text by time" if en else "经过多长时间，多少请求已收到首字？"
+    )
+    desc = (
+        "48 requests per budget, 512 in and 512 out."
+        if en
+        else "每种预算 48 条请求，输入和输出均为 512。"
+    )
+    p = canvas(title, desc, 224)
+
+    def x(v):
+        return 105 + 780 * v / 7
+
+    def y(v):
+        return 176 - 105 * v
+
+    for tick in (0, 0.5, 1):
+        z = y(tick)
+        p.append(
+            f'<path d="M105 {z}H885" stroke="#cadade"/><text x="92" y="{z + 5}" text-anchor="end">{tick:.0%}</text>'
+        )
+    for tick in range(8):
+        z = x(tick)
+        p.append(f'<text x="{z}" y="204" text-anchor="middle">{tick}</text>')
+    p.append('<text x="918" y="204">s</text>')
+    for i, (arm, number, col) in enumerate(
+        [("fp8_base", 8192, "#405f80"), ("fp8_policy", 4096, "#007069")]
+    ):
+        values = sorted(
+            float(r["ttft_s"])
+            for r in read("latency")
+            if r["experiment"] == "deployment"
+            and r["arm"] == arm
+            and r["input_tokens"] == r["output_tokens"] == "512"
+            and r["concurrency"] == "8"
+        )
+        assert len(values) == 48 and max(values) <= 7
+        path = (
+            "M105 176"
+            + "".join(f"H{x(t):.2f}V{y(n / len(values)):.2f}" for n, t in enumerate(values, 1))
+            + "H885"
+        )
+        dash = ' stroke-dasharray="9 5"' if i else ""
+        z = 592 + 166 * i
+        p.append(
+            f'<path d="{path} M{z} 36h52" stroke="{col}"{dash} fill="none" stroke-width="4"/><text x="{z + 61}" y="42" fill="{col}">{number}</text>'
+        )
+    return finish(p)
+
+
 if __name__ == "__main__":
     dest = Path(__file__).resolve().parents[1] / "figures"
     dest.mkdir(exist_ok=True)
-    for name, func in (("ttft", render), ("timeline", timeline)):
+    for name, func in (("ttft", render), ("timeline", timeline), ("mtp", mtp), ("cdf", cdf)):
         for suffix in ("", ".en"):
             (dest / f"{name}{suffix}.svg").write_bytes(func(en=bool(suffix)).encode())

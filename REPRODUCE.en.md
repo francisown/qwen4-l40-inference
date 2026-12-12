@@ -21,6 +21,22 @@ Run `python -m tools.analyze`, `python lab/verify_results.py` and `python -m uni
 
 The published records let you recompute timings, aggregate grades, and compare digests. Regrading individual answers or reconstructing FP32 matrices requires the originals. The repository excludes model weights, third-party questions, original answers, long-document tasks, server logs, and binary traces. For GPU experiments, supply the matching models, engines, and their dependencies.
 
+### Weight identity and terminology
+
+The [model manifest](data/model_manifest.json) records SHA-256 values for six GGUF files, 33 FP8 shards, configuration, tokenizer and llama-server. The upstream model revision was not recorded. GGUF file digests come from the benchmark. The original FP8 inventory recorded sizes, modification times and header hashes. All three matched when full shard digests were computed on December 12, 2026. The vLLM build was `0.35.0rc1.dev707+g198327ec5`.
+
+| Term | Meaning |
+| --- | --- |
+| GSQ-RCO IQ3 | IQ3_XXS identifies the file recipe. Expert encodings are mixed, with 66 IQ3_S tensors. The auxiliary table uses Q8_0. |
+| Unsloth IQ3 / Q4 | UD-IQ3_XXS and UD-Q4_K_M put main weights in shard one. The IQ4_NL tables in shard two have identical hashes. |
+| FP8 | A vLLM deployment. NVFP4 describes its KV cache. |
+| MTP-3 | Propose up to three tokens per step. Acceptance varies. |
+| Batch / micro-batch | llama.cpp `-b` sets logical batch size. `-ub` caps physical batch size. |
+| Scheduling budget | vLLM `max_num_batched_tokens` caps total scheduled tokens per step. |
+| Fixed slots / shared pool | Baseline and CUDA tests use `-c 524288 --parallel 8 --no-kv-unified`. Capacity, depth and 40K tests use `-c 331776 --parallel 8 --kv-unified`. |
+
+All 110 original JSON prompts and expected answers matched the [lab set](lab/cases.json.gz) in order. In `quality.csv`, `pass` records strict grading and `strip_fences_pass` records grading after removing code fences. Scores of 85/110 and 86/110 from separate launches do not isolate one configuration change.
+
 ## 2. Build and check the CUDA variants
 
 The target is Linux, one SM89 L40, NVCC 13.0.88, and a shared CUDA build of [llama.cpp](https://github.com/ggml-org/llama.cpp) b13084. Keep the source tree and compiled objects. The builder reads `compile_commands.json` and `link.txt` from a CMake Unix Makefiles build. It verifies four upstream file digests. If they differ, review the source changes and ABI before proceeding. Use the same CUDA toolchain for both builds. Make sure nvcc, shared libraries, and the Python dependencies for gguf-py are available.

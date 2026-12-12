@@ -21,6 +21,22 @@
 
 **可复核范围。** 用统计记录可以重算性能、统计判分、核对哈希是否相等。单靠哈希不能还原输出矩阵或重判答案。原始 GGUF、检查点、长文题、第三方题目、服务日志和二进制轨迹未随仓库分发。GPU 重跑需要自行准备模型、引擎及相应的上游依赖。
 
+### 权重身份与配置术语
+
+[模型清单](data/model_manifest.json)列出六个 GGUF 文件、33 个 FP8 分片、配置、分词器和 llama-server 的 SHA-256。上游模型提交号未记录，无法仅凭模型名称固定到某次发布。GGUF 全文件哈希来自原始实验。FP8 实验当时记录了分片大小、修改时间和文件头哈希，2026 年 12 月 12 日补算完整分片哈希时，三项均与原记录相符。vLLM 构建为 `0.35.0rc1.dev707+g198327ec5`。
+
+| 简称 | 含义 |
+| --- | --- |
+| 黎曼 IQ3 | GSQ-RCO IQ3_XXS 是文件方案名。专家权重采用混合编码，其中 66 个张量为 IQ3_S。辅助表为 Q8_0 |
+| Unsloth IQ3 / Q4 | UD-IQ3_XXS 与 UD-Q4_K_M 的第一分片分别提供主权重。第二分片为 IQ4_NL 辅助表，二者哈希相同 |
+| FP8 | vLLM 部署。NVFP4 指 KV 缓存格式 |
+| MTP-3 | 每步最多提出 3 个候选 token，实际接受数由验证决定 |
+| 批量 / 微批量 | llama.cpp 的 `-b` 设逻辑批量，`-ub` 限制物理批量 |
+| 调度预算 | vLLM 的 `max_num_batched_tokens`，每步可调度的 token 总数 |
+| 固定槽 / 共享池 | 原始和 CUDA 对照为 `-c 524288 --parallel 8 --no-kv-unified`。容量、深度和 40K 对照为 `-c 331776 --parallel 8 --kv-unified` |
+
+原始部署的 110 个 JSON 提示和标准答案已与 [lab 题集](lab/cases.json.gz)逐题核对，顺序一致。`quality.csv` 中的 `pass` 是严格判分，`strip_fences_pass` 单列去围栏结果。不同服务启动后分别测试的 85/110 和 86/110 不构成单变量对照。
+
 ## 2. 构建和检查 CUDA 分支
 
 目标为单张 SM89 L40、Linux、NVCC 13.0.88、[llama.cpp](https://github.com/ggml-org/llama.cpp) b13084 的 CUDA 共享库构建。需要完整上游源树与编译对象。生成器使用 CMake Unix Makefiles 的 compile_commands.json 和 link.txt，校验四个上游文件的哈希。若不匹配，应核对源代码和 ABI。请在相同 CUDA 工具链中执行，确保 nvcc、共享库与 gguf-py 的 Python 依赖可用。

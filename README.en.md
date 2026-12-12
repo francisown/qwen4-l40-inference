@@ -12,6 +12,10 @@ This benchmark compares four quantized deployments of **Qwen4-35B-A3B on one NVI
 
 ## 1. Baseline performance across four quantized deployments
 
+**Setup**　Qwen4-35B-A3B on one L40. Baseline GGUF deployments used llama.cpp b13084 with Q8_0 KV and a 512K pool split into eight fixed 64K slots. FP8 used vLLM 0.35.0rc1.dev707 with NVFP4 KV, a 64K limit per request and up to eight sequences. Capacity, draft-depth and 300-token GGUF tests used a separate **shared 324K pool**. 1K = 1,024 tokens. See [model files and hashes](data/model_manifest.json).
+
+**Reading the tables**　Concurrency caps in-flight requests. A run can include replacements for completed requests. p50 is the median. p95 describes the tail. Each baseline used three fresh launches with 512 output tokens per request. At 512, 4K, 32K and 60K input, each eight-way run used 16, 16, 8 and 8 requests. Serial runs used 8, 6, 4 and 3.
+
 The tables report output throughput at concurrency eight and one. Each request generates 512 tokens. Columns indicate the actual prompt length, with 1K equal to 1,024 tokens. Throughput divides total output tokens by batch wall time, including prompt processing.
 
 ### Aggregate throughput at concurrency eight (tok/s)
@@ -24,6 +28,8 @@ The tables report output throughput at concurrency eight and one. Each request g
 | FP8 | 490.1 | 385.3 | 125.1 | 73.0 |
 
 **Baseline comparison** &nbsp; FP8 led at all four lengths. At 512 tokens, GSQ-RCO IQ3 delivered 12.7% more throughput than Unsloth Q4. At 60K, Unsloth Q4 led GSQ-RCO IQ3 by 7.4%. These gaps reflect different deployments.
+
+Cross-deployment gaps use unrounded median rates. At 512 input tokens FP8 ranged from 455.3 to 496.8 tok/s over three starts and GSQ-RCO IQ3 from 420.7 to 425.0.
 
 ### Single-request throughput (tok/s)
 
@@ -42,14 +48,14 @@ All three GGUF baselines used llama.cpp with MTP disabled. The FP8 baseline used
 
 Cells report correct answers, with the size of each test set in the header. Quality tests ran sequentially, separate from the fixed-length performance tests.
 
-| Baseline | Math (200) | Strict JSON (110) | Long text (12) |
+| Baseline | Math (200) | Strict JSON (110) | Strict long text (12) |
 | --- | ---: | ---: | ---: |
 | GSQ-RCO IQ3 | 191 | 85 | 12 |
 | Unsloth IQ3 | 191 | 80 | 12 |
 | Unsloth Q4 | 184 | 84 | 10 |
 | FP8 | 190 | 84 | 10 |
 
-Both IQ3 deployments answered 191 math questions correctly. GSQ-RCO IQ3 passed five more strict JSON cases than Unsloth IQ3. All four passed the 12 long-document questions after removing Markdown fences. This sample is too small to establish a general quality ranking.
+Both IQ3 deployments scored 191/200 in math. GSQ-RCO IQ3 passed five more strict JSON cases. In table order, strict long-document scores were **12, 12, 10 and 10**. Removing Markdown code fences raised all four to **12/12**. Twelve items cannot establish general long-context quality.
 
 <details>
 <summary>Baseline time to first text, completion time and GPU memory</summary>
@@ -69,7 +75,7 @@ FP8 had the lowest median TTFT but the highest p95 TTFT at **5.74 s**. GSQ-RCO I
 
 [Batch records](data/batches.csv) · [Request timings](data/latency.csv) · [Per-item scores](data/quality.csv)
 
-### How does the ranking change with MTP?
+### Which deployment leads with MTP-3 enabled on all four?
 
 Multi-token prediction (MTP) proposes tokens for the main model to verify. MTP-3 proposes up to three per step. The number accepted, verification cost and scheduling all affect speed. All four deployments ran MTP-3 in their respective engines.
 
@@ -82,9 +88,9 @@ Each run replayed the same 32 prompts at concurrency eight with 300 input and 30
 | Unsloth Q4 | 360.5 | 394.8 | +9.5% | 0.694 → 0.900 |
 | FP8 | 401.4 | 436.9 | +8.9% | 0.235 → 2.749 |
 
-**GSQ-RCO IQ3 led with MTP off. FP8 led with MTP-3.** Every deployment gained throughput and saw higher p95 TTFT. FP8 had the largest penalty at about 2.51 extra seconds.
+**GSQ-RCO IQ3 had the highest median throughput with MTP off. With MTP-3, FP8 led by about 1.6% on the median.** Three-run ranges overlapped at 432.9–443.3 tok/s for FP8 and 428.5–441.9 for GSQ-RCO IQ3. The ranking may vary. All four saw higher p95 TTFT, up 2.51 s for FP8.
 
-On FP8 with 512 output tokens, MTP-3 changed throughput by **+13.9%, +17.8% and −3.2%** at 512, 4K and 32K input. At 32K, FP8 still delivered 128.1 tok/s with MTP off. Quantization and engine differ together, so the comparison cannot isolate either factor.
+FP8 used concurrency eight and 512 output tokens. At 512, 4K and 32K inputs the three workloads used 16, 16 and 8 requests per run. MTP-3 changed rates by **+13.9%, +17.8% and −3.2%**. At 32K, MTP-3 yielded 124.0 tok/s against 128.1 off. With MTP off, FP8 still exceeded the original 61.2 for GSQ-RCO IQ3. Engine, weights and cache all differ.
 
 The [matched controls](data/controls.json) use three warm runs per configuration on one server launch. Changes compare median rates. Latencies use nearest-rank percentiles across all three runs.
 
@@ -173,6 +179,8 @@ The only change was a reduction in vLLM’s `max_num_batched_tokens` from 8,192 
 
 **Throughput rose 20.3%, p95 TTFT fell 91.2% and p95 completion time fell 32.8%.** Two requests per run waited over two seconds for first text before tuning. None did after tuning.
 
+Tables show three-run median rates. Gains use the median of changes within each round before rounding. Dividing displayed rates can give a different result. For example, 490.1 to 597.8 gives about +22.0% by direct division and **+20.3%** using paired runs.
+
 ### Long prompts, eight concurrent requests, 32K in and 512 out
 
 | Metric | Original budget 8,192 | Budget 4,096 |
@@ -205,6 +213,17 @@ Only the auxiliary table changes within each row. Weights stay fixed. Each reque
 
 </details>
 
+### Eight 40K prompts with 300 output tokens each
+
+GSQ-RCO IQ3 ran stock kernels with a shared 324K pool and logical batch 2,048. MTP and prefix reuse were off. Each setting used one launch and three runs of eight requests.
+
+| Micro-batch | Total tok/s | TTFT p50 (s) | TTFT p95 (s) | Finish p50 (s) |
+| --- | ---: | ---: | ---: | ---: |
+| 512 | 28.05 | 40.26 | 79.45 | 83.70 |
+| 2048 | 37.25 | 29.48 | 58.33 | 62.85 |
+
+**Throughput rose 32.8% and median finish time fell 24.9%.** Changes compare three-run medians. Extra memory was about 7.3 GiB. Both settings scored 86/110 on the same short cases and produced identical response hashes.
+
 ## 3. CUDA weight loading and fused Triton lookup
 
 The baseline uses the installed upstream library. The alternative repacks expert weights and loads them through a custom CUDA path. Both use micro-batch 1,024 with MTP and prefix caching off. This comparison is independent of section 2. The gains cannot be added.
@@ -225,11 +244,15 @@ A separate three-way experiment varied the set of repacked tensors. Each prompt 
 
 **Against this experiment’s baseline**, repacking 34 tensors saved 21.8 ms to first text for a single request and increased throughput **2.44%** at concurrency eight. Repacking 63 tensors saved 34.7 ms and increased throughput **3.98%**, at a cost of 8.37 GiB.
 
+Tables show three-run median rates. Gains use the median of changes within each round before rounding. Dividing displayed rates can give a different result.
+
 The [Triton projection plugin](projection/plugin.py) passed screening on 18 of 20 shapes. [Service tests](data/projection_service.csv) showed throughput declines of 0.47% at 4K and 0.45% at 32K with eight concurrent requests. The plugin remains disabled by default.
 
 ### Does repacking still help at a larger micro-batch?
 
-In a shared 324K pool at 4K input, 128 output, concurrency eight and micro-batch 2,048, repacking 63 tensors moved throughput from 131.6 to 130.5 tok/s, **down 0.8%**, with about 8.4 GiB extra memory. The 3.93% gain at micro-batch 1,024 has a limited range. The 40K runs used stock kernels.
+**At 4K in, 128 out and concurrency eight, the benefit of repacking 63 tensors depended on the configuration.** With micro-batch 1,024 and eight fixed 64K slots, the three-arm comparison gained 3.98%. At micro-batch 2,048 with a shared 324K pool, throughput moved from 131.6 to 130.5 tok/s (−0.8%) with 8.4 GiB extra memory. The 40K tests used stock kernels.
+
+In the second test, stock spanned 127.6–132.1 tok/s and repacked spanned 113.0–133.8 across three runs. Both micro-batch and context layout changed. A larger micro-batch can change matrix shapes and memory traffic. Extra weight copies leave less free memory. The overlapping ranges and available traces do not establish cache eviction or a consistent slowdown.
 
 ### Can a vLLM layer use the GGUF auxiliary tables?
 
@@ -245,6 +268,8 @@ A Qwen4 embedding layer in vLLM ran both table formats. Each token looks up 16 r
 **Fusion cut lookup time by 47.4% to 68.7%.** Both formats matched the independent gguf-py decoder exactly over 9,453,568 BF16 values each.
 
 **Scope**　The two custom paths time lookup and decoding only. They exclude computing IDs, loading weights and running the rest of the model. A full GGUF service still needs expert weight mapping, merged projections, MTP integration and model loading. End-to-end performance on the same GGUF across vLLM and llama.cpp remains unmeasured.
+
+The layer’s share of end-to-end time was not measured. Service throughput gains cannot be inferred from this microbenchmark.
 
 [Triton implementation](lab/packed_ple.py) · [Validation and timing](lab/bench_ple.py) · [Reproduction](lab/README.en.md)
 
@@ -262,12 +287,14 @@ Only the admission policy changed on the FP8 service. Each four-second replay se
 
 ![Time to first text and completion for the same short request under two policies](figures/timeline.en.svg)
 
+**For the same short request, TTFT fell from 1.76 to 0.13 s and completion time from 6.35 to 1.84 s.**
+
 The chart follows short request 14 in run two. [Queue code](serving/admission.py) · [Request records](data/traffic.csv)
 
 <details>
 <summary>Shared 324K capacity and actual prompt length</summary>
 
-Eight GSQ-RCO IQ3 slots shared a 324K context pool. The first two workloads each ran three times. The last row is one long-prompt probe. Throughput includes prompt processing.
+**This experiment used a separate shared 324K pool** with 331,776 positions across eight slots. A request could exceed the original 64K slot limit. The first two rows cover three runs each. The last row is a single probe. Rates include prefill.
 
 | Input | Output | Concurrency | Median TTFT (s) | Median finish (s) | Total tok/s |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -281,7 +308,20 @@ Eight GSQ-RCO IQ3 slots shared a 324K context pool. The first two workloads each
 
 </details>
 
-## 5. Verification and reproduction
+## 5. Choosing a configuration
+
+| Workload | Starting setup | Measured result | Limit |
+| --- | --- | --- | --- |
+| Background, 8 × 40K in, 300 out | GSQ-RCO IQ3, shared 324K, batch and micro-batch 2,048, MTP off | 37.25 tok/s, median TTFT 29.48 s, median finish 62.85 s | 24 requests per setting. Accuracy at 40K remains untested. |
+| Interactive, eight concurrent, 512 in and out | FP8, MTP-3, 4,096 tokens per step | 597.8 tok/s, median TTFT 0.290 s, p95 TTFT 0.504 s | At 32K median TPOT rose 47.3%. |
+| Follow-ups on a 323K document | GSQ-RCO IQ3, shared 324K, micro-batch 1,024. Keep the prefix and change only the final question | TTFT fell from 66.65 to 0.46 s | One document. Both modes scored 0/4 on cross-turn totals. |
+| 16 short requests mixed with 4 long ones | FP8, budget 4,096, MTP-3, short priority. Defer long arrivals by at most 7 s | 48/48 short requests on time, long p95 finish 17.86 s | Long p95 rose 2.75 s and total throughput fell. |
+
+Each row has its own baseline. **Gains cannot be added.** Short requests must start within 2 s and finish within 5 s. The arrival pattern was synthetic. Replay actual traffic before deployment.
+
+**Limits and negative results**　FP8 lost 3.2% with MTP-3 at 32K. At 4K, the Triton projection plugin lost 0.47% and micro-batch 2,048 repacking had a 0.8% lower median. Fused lookup covers one layer. Strict long-text quality used only 12 cases, and the 40K timing run has no corresponding long-text grade. This single-GPU study cannot predict production or multi-GPU performance.
+
+## 6. Verification and reproduction
 
 The following commands recompute metrics and test timing, queue behavior and data consistency using only the Python 3.10+ standard library.
 
