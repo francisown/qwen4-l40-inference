@@ -115,7 +115,7 @@ python -m unittest discover -s tests -v
 | Goal | Entry points |
 | --- | --- |
 | Verify weights and revisions | [SHA-256 manifest](data/model_manifest.json) · [Verification script](tools/verify_weights.py) |
-| Replay on a GPU | [Environment and launch commands](REPRODUCE.en.md) · [Streaming benchmark](tools/replay.py) · [Operator and long-context experiments](lab/README.en.md) |
+| Replay on a GPU | [Environment and launch commands](REPRODUCE.en.md) · [Streaming benchmark](tools/replay.py) · [Operator and long-context experiments](REPRODUCE.en.md#lab) |
 | Inspect a workload | [Detailed tables](REPORT.en.md) · [Public data](data/) · [Figure generation](tools/figure.py) |
 
 The models, quantized weights, inference engines and MTP come from upstream projects. This repository implements CUDA repacking and dispatch, Triton kernels, admission policies, benchmarks and analysis. Results cover a single L40, synthetic traffic and the listed evaluation sets.

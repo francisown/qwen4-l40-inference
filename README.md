@@ -115,7 +115,7 @@ python -m unittest discover -s tests -v
 | 目标 | 入口 |
 | --- | --- |
 | 核对权重与版本 | [文件清单与 SHA-256](data/model_manifest.json) · [校验脚本](tools/verify_weights.py) |
-| 在 GPU 上复测 | [环境与启动参数](REPRODUCE.md) · [流式压测](tools/replay.py) · [算子与长文实验](lab/README.md) |
+| 在 GPU 上复测 | [环境与启动参数](REPRODUCE.md) · [流式压测](tools/replay.py) · [算子与长文实验](REPRODUCE.md#lab) |
 | 按场景追溯数据 | [详细对照表](REPORT.md) · [公开数据](data/) · [图表生成](tools/figure.py) |
 
 模型、量化权重、推理引擎和 MTP 来自上游。本项目实现了 CUDA 重排与分派、Triton 算子、入口调度、压测与复算工具。结果限于单卡 L40、合成流量与所列题集。

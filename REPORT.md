@@ -253,7 +253,7 @@ vLLM 的显存利用率参数保持 0.95，启动时报告的 KV 容量却从 55
 
 深度 2 与 3 的三轮范围分别为 405.3–429.5 和 403.9–430.5 tok/s，存在重叠。本组未测数学题。
 
-[预测深度与答题记录](lab/evidence.json) · [回放方法](lab/README.md)
+[预测深度与答题记录](lab/evidence.json) · [回放方法](REPRODUCE.md#lab-replay)
 
 <a id="fp8-tuning"></a>
 
@@ -489,7 +489,7 @@ CUDA 并发 8 重复两轮，原始库短题分别答对 84、83 道，全量优
 
 **计时范围**　两条路径使用相同压缩行与索引，仅计单层查表、解码和写回，排除行号计算、权重加载及其他模型层。
 
-[Triton 实现](lab/packed_ple.py) · [正确性与计时](lab/bench_ple.py) · [复现步骤](lab/README.md)
+[Triton 实现](lab/packed_ple.py) · [正确性与计时](lab/bench_ple.py) · [复现步骤](REPRODUCE.md#lookup)
 
 <a id="admission"></a>
 
@@ -583,7 +583,7 @@ FP8 服务固定 MTP-3、每步调度预算 4096 tokens，只改变请求放行�
 
 前三列数值为每轮整卡 tok/s。**2048 的逐词间隔也缩短了 21.3%。** 三轮均在同一服务进程内完成，首轮普遍更快。当前证据支持优先测试 2048，尚不足以判断它在不同启动之间稳定快于 4096。
 
-[逐请求记录与启动参数](lab/evidence.json) · [40K 回放与判分](lab/README.md)
+[逐请求记录与启动参数](lab/evidence.json) · [40K 回放与判分](REPRODUCE.md#lab-replay)
 
 ### 相同前缀下的缓存复用
 

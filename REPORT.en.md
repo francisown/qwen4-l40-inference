@@ -253,7 +253,7 @@ The micro-batch was 512, the logical batch 2,048 and the shared pool 324K. Each 
 
 Depths two and three overlapped across runs at 405.3–429.5 and 403.9–430.5 tok/s. Math was not tested in this sweep.
 
-[Depth sweep and scores](lab/evidence.json) · [Replay instructions](lab/README.en.md)
+[Depth sweep and scores](lab/evidence.json) · [Replay instructions](REPRODUCE.en.md#lab-replay)
 
 <a id="fp8-tuning"></a>
 
@@ -489,7 +489,7 @@ Both tables contained 160,003,584 rows. The full Q8_0 and IQ4_NL tables occupied
 
 **Timing boundary.** Both paths use identical packed rows and indices. Timings cover a single layer’s lookup, decoding and output stores, excluding row-ID computation, weight loading and all other layers.
 
-[Triton implementation](lab/packed_ple.py) · [Validation and timing](lab/bench_ple.py) · [Reproduction](lab/README.en.md)
+[Triton implementation](lab/packed_ple.py) · [Validation and timing](lab/bench_ple.py) · [Reproduction](REPRODUCE.en.md#lookup)
 
 <a id="admission"></a>
 
@@ -583,7 +583,7 @@ The 110 prompts, order and expected answers match the baseline and depth tests e
 
 Run columns show total tok/s. **Median TPOT also fell 21.3% at 2,048.** The first run was faster in each process. These results favor trying 2,048 first. Establishing a consistent lead over 4,096 would require independent restarts.
 
-[Timings and settings](lab/evidence.json) · [Replay and scoring](lab/README.en.md)
+[Timings and settings](lab/evidence.json) · [Replay and scoring](REPRODUCE.en.md#lab-replay)
 
 ### Prefix reuse on repeated questions
 

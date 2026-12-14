@@ -17,7 +17,7 @@
 | [cache.csv](data/cache.csv) · [capacity.json](data/capacity.json) | 同文换问题、追加对话、修改文档前部的配对结果，以及独立的 324K 共享池测试 |
 | [projection.csv](data/projection.csv) · [projection_service.csv](data/projection_service.csv) | Triton 形状筛选与整机三轮数据，policy 和 kernel 只差插件开关 |
 | [controls.json](data/controls.json) | 14 组 MTP 开关对照，按配置与输入长度分组。包含 42 轮的逐请求计时、输入 SHA-256 与引擎计数器 |
-| [实验记录](lab/evidence.json) · [输入](lab/cases.json.gz) · [实验指南](lab/README.md) | 黎曼 IQ3 的预测深度、微批量、权重重排、逐题结果、Nsight 汇总与两种 Triton 查表计时 |
+| [实验记录](lab/evidence.json) · [输入](lab/cases.json.gz) · [实验指南](#lab) | 黎曼 IQ3 的预测深度、微批量、权重重排、逐题结果、Nsight 汇总与两种 Triton 查表计时 |
 
 **可复核范围。** 用统计记录可以重算性能、统计判分、核对哈希是否相等。单靠哈希不能还原输出矩阵或重判答案。原始 GGUF、检查点、长文题、第三方题目、服务日志和二进制轨迹未随仓库分发。GPU 重跑需要自行准备模型、引擎及相应的上游依赖。
 
@@ -55,6 +55,8 @@ GGUF 全文件哈希来自原始实验。FP8 实验当时记录了文件大小�
 | 固定槽 / 共享池 | 原始和 CUDA 对照为 `-c 524288 --parallel 8 --no-kv-unified`。容量、深度和 40K 对照为 `-c 331776 --parallel 8 --kv-unified` |
 
 原始部署的 110 个 JSON 提示和标准答案已与 [lab 题集](lab/cases.json.gz)逐题核对，顺序一致。`quality.csv` 中的 `pass` 是严格判分，`strip_fences_pass` 单列去围栏结果。不同服务启动后分别测试的 85/110 和 86/110 不构成单变量对照。
+
+<a id="cuda-build"></a>
 
 ## 2. 构建和检查 CUDA 分支
 
@@ -111,6 +113,8 @@ python -m tools.replay --length 4096 --output 128 --concurrency 8 --count 8
 
 Nsight 单独采集。用 full 库分别设 `L40_PAIR_GSQ=0` 和 `1`，在服务预热后对一批 4096 输入、128 输出、并发 8 的请求开启 CUDA Graph 节点采集。按 `cuda_gpu_kern_sum` 中的量化类型 21、分块列数及调用数对齐，区分 `mul_mat_q` 和 `l40_pair_mmq`。正式吞吐测量关闭分析器。
 
+<a id="vllm"></a>
+
 ## 4. vLLM 和混合流量
 
 实验使用 [vLLM](https://github.com/vllm-project/vllm) 0.35.0rc1.dev707 以及匹配的 Qwen4 FP8 模型、配置与分词器。复现前确认本地构建支持该模型和下列选项。原机有适配模型的环境，仓库没有封装整个引擎安装过程。
@@ -141,6 +145,71 @@ python -m tools.replay --url http://127.0.0.1:8017 --model qwen --mixed guarded
 
 数据中的 profile、deployment、paired、selective 和流量测试各有独立基线。公开代码整理了构建路径、参数入口和异常处理，历史计时采用报告中的正式实验。代码整理后的真实服务试跑只检查库加载和请求完整性。
 
+<a id="lab"></a>
+
 ## 6. MTP、324K 共享池和查表算子
 
-[实验指南](lab/README.md)列出 300、4K 和 40K 的回放顺序、两个后端的开关、单层校验和所需模型文件。只复算数字时，在仓库根目录执行 `python lab/verify_results.py`。对照组之间的百分比按三轮吞吐中位数之比计算。
+以下命令均在仓库根目录执行。各配置的吞吐增幅按三轮中位数之比计算。[离线核验脚本](lab/verify_results.py)从批次总耗时与输出量复算吞吐，合并同组请求后取最近秩 p50 和 p95，并核对输入哈希、输出长度、判分和算子计时。
+
+- [跨部署 MTP 对照](data/controls.json)使用 [lab/cases.json.gz](lab/cases.json.gz) 中的 300 输入和 [inputs.json.gz](data/inputs.json.gz) 中的 512、4096、32768 输入。与预测深度实验分开统计。
+- [lab/evidence.json](lab/evidence.json) 的第一项是实测批次，第二项存放启动参数、后端和权重标识、逐题评分与回答哈希、Nsight 汇总和辅助表测试。
+- `timings` 每行依次为请求编号、相对开始秒数、首字秒数、TPOT 毫秒数、答完秒数。
+- [lab/cases.json.gz](lab/cases.json.gz) 保存三组实际回放的合成 token ID 以及 110 道严格 JSON 题。质量测试允许正常结束，独立于定长性能测试。相同总分可能对应不同题目。
+
+<a id="lab-replay"></a>
+
+### 6.1 黎曼 IQ3 预测深度与微批量实验
+
+测试使用一张 NVIDIA L40、llama.cpp b13084、GSQ-RCO IQ3_XXS 主分片和它的 Q8_0 辅助表。把环境变量 `SERVER`、`MODEL`、`NGRAM` 分别指向自己的 llama-server、GGUF 主分片和辅助表。每组单独启动服务。示例使用微批量 512 和 MTP-3。
+
+```bash
+"$SERVER" -m "$MODEL" --ple "$NGRAM" -ngl 99 -c 331776 --parallel 8 --kv-unified \
+  -ctk q8_0 -ctv q8_0 -fa on -b 2048 -ub 512 -t 24 -tb 24 --jinja \
+  --reasoning-effort off --host 127.0.0.1 --port 8027 --metrics --cache-ram 0 \
+  --no-cache-idle-slots --slot-prompt-similarity 0 --no-context-shift \
+  --spec-type draft-mtp --spec-draft-n-max 3
+```
+
+- MTP 实验把最后一行依次替换成 `--spec-type none` 或 `--spec-type draft-mtp --spec-draft-n-max N`，N 取 1、2、3。实测启动顺序为 2、关闭、3、1。另开终端，在仓库根目录执行 `python lab/replay.py short --output short.jsonl`，再执行 `python lab/replay.py json --output quality.json`。每次选择新的输出文件名。
+- 长输入实验关闭 MTP。微批量 `-ub` 依次取 512、1024、2048、4096，`-b` 取 2048 与微批量的较大值。使用 `python lab/replay.py screen --output screen.jsonl` 做 4K 筛选。1024 和 2048 中更快的一组同时测试重排库。重排代码及编译步骤见[第 2 节](#cuda-build)，选择 full，服务进程设置 `L40_PAIR_GSQ=1`。原版保持未设置或 0。
+- 完整验证用 `python lab/replay.py long --output long.jsonl`。该命令先跑三轮 4K，再跑三轮 40K，不要与 screen 在同一服务上重复执行。基线在筛选前运行，筛选最快的 4096 和显存较省的 2048 分别另起服务复测。`stock512`、`budget2048`、`verify_stock4096` 分别对应报告中三行。长文测试结束后另跑 `python lab/replay.py json --output check.json` 评估短题。每轮 8 条，均并发 8，首轮 4K 前用 8 条各输出 64 个 tokens 的请求预热。预热不计时。短请求则每轮预热，32 条按并发 8 循环补位。
+- 回放脚本复用同一批输入和服务计数器，是精简的复现工具。原始压测还采集 GPU 统计、服务日志和流式 UTF-8 完整性信息。显存为服务采样峰值，包含 KV 缓存和引擎开销。性能数字仅适用于本机配置和受控合成负载。
+
+<a id="mtp-controls"></a>
+
+### 6.2 四套部署的 MTP 开关对照
+
+GGUF 启动命令见[第 6.1 节](#lab-replay)。Unsloth IQ3 和 Q4 使用各自的主分片和对应 IQ4_NL 辅助表。关闭和开启 MTP-3 各启动一次。FP8 按[第 4 节](#vllm)启动，调度预算改为 8192，开启时保留 `--speculative-config`，关闭时去掉整个参数。每组预热后测三轮。对照数据中 `.300`、`.512` 等后缀表示每条实际输入数。
+
+在对应服务运行时执行下列命令。前一条用于 llama.cpp，后两条用于 vLLM。每个负载命令执行三次。`--warmup-batch` 使用 8 条各输出 64 个 tokens 的预热请求。计时只覆盖后面的正式请求。
+
+```bash
+python -m tools.replay --length 300 --output 300 --concurrency 8 --count 32 --warmup-batch
+python -m tools.replay --url http://127.0.0.1:8017 --model qwen --length 300 --output 300 --concurrency 8 --count 32 --warmup-batch
+for length in 512 4096 32768; do
+  count=16
+  if [ "$length" = 32768 ]; then count=8; fi
+  python -m tools.replay --url http://127.0.0.1:8017 --model qwen --length "$length" \
+    --output 512 --concurrency 8 --count "$count" --warmup-batch
+done
+```
+
+以上脚本复现负载和计时，不会自动记录显存或服务计数器。开关对照和预测深度实验各有独立基线。
+
+<a id="lookup"></a>
+
+### 6.3 vLLM 单层 Triton 查表验证
+
+[lab/packed_ple.py](lab/packed_ple.py) 提供仅用于单卡推理的 GGUF PLE 模块。它从主文件读取哈希参数，把独立的 `per_layer_token_embd.weight` 加载为紧凑字节表。Triton 将随机行读取、解包、反量化合并为一次操作。使用 64 位地址计算，处理超过 4 GiB 的表。依赖 llama.cpp b13084 附带的 gguf-py 以及带 `vllm.models.qwen4_exp.nvidia.ngram_embedding` 的 vLLM。具体包版本见[实验记录](lab/evidence.json)。
+
+从干净的终端在空闲单卡上执行。`LL` 指向 llama.cpp b13084 源码目录。第二行使用小型合成表，仅测试层接口。第三行实际加载整张表，注意为模型表和计算工作区预留显存。
+
+```bash
+export PYTHONPATH="$LL/gguf-py:$PYTHONPATH"
+python lab/bench_ple.py --smoke
+python lab/bench_ple.py --model "$MODEL" --table "$NGRAM" --output ple.json
+```
+
+Unsloth 可把 `NGRAM` 指向匹配的 IQ4_NL 第二分片，`MODEL` 指向第一分片。`--sha256` 可校验整个辅助文件的 SHA-256。
+
+基准复用已安装 vLLM 的 `compute_ngram_ids` 和 `forward`，跳过分布式 HF 初始化，替换内层查表。CPU 与 GPU 的行号逐项比对，输出和 gguf-py 独立解码的 BF16 结果逐项比对。性能部分使用同样的紧凑权重、行号和解码公式，比较先 index_select 再解码与融合查表。16 组输入通过 CUDA Graph 重放，预热后按正反顺序切换，收集 16 对样本。每次只计查表及解码，不包括计算行号、载入和模型前向的其他部分。短负载可能命中 GPU 缓存。
