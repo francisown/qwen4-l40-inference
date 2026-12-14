@@ -1,6 +1,6 @@
 # Qwen4 单卡 L40 实验记录与数据口径
 
-**中文** · [English](REPORT.en.md)　｜　[项目首页](README.md) · [实验复现](REPRODUCE.md) · [中文 PDF](reports/Qwen4-L40.zh-CN.pdf)
+**中文** · [English](REPORT.en.md)　｜　[项目首页](README.md) · [实验复现](REPRODUCE.md) · [中文 PDF](reports/Qwen4-L40测评优化.pdf)
 
 **Qwen4-35B-A3B　·　1 × NVIDIA L40　·　2026 年 12 月**
 

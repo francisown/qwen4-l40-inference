@@ -1,6 +1,6 @@
 # Qwen4 on one L40 · Measurements and methods
 
-[中文](REPORT.md) · **English**　|　[Project overview](README.en.md) · [Reproduction guide](REPRODUCE.en.md) · [English PDF](reports/Qwen4-L40.en.pdf)
+[中文](REPORT.md) · **English**　|　[Project overview](README.en.md) · [Reproduction guide](REPRODUCE.en.md) · [English PDF](reports/Qwen4-L40%20Benchmarks%20and%20Optimization.pdf)
 
 **Qwen4-35B-A3B　·　1 × NVIDIA L40　·　December 2026**
 

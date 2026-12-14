@@ -1,6 +1,6 @@
 # 单卡 NVIDIA L40 上的 Qwen4 量化选型与算子优化
 
-**中文** · [English](README.en.md)　|　**[中文技术报告 · 20 页](reports/Qwen4-L40.zh-CN.pdf)** · [English PDF](reports/Qwen4-L40.en.pdf) · [详细实验记录](REPORT.md) · [复现指南](REPRODUCE.md)
+**中文** · [English](README.en.md)　|　**[中文技术报告 · 20 页](reports/Qwen4-L40测评优化.pdf)** · [English PDF](reports/Qwen4-L40%20Benchmarks%20and%20Optimization.pdf) · [详细实验记录](REPORT.md) · [复现指南](REPRODUCE.md)
 
 在一张 **NVIDIA L40（46,068 MiB）** 上运行 **Qwen4-35B-A3B**，对比四套量化部署，再固定权重与负载，分别测量 CUDA 重排、Triton 融合和推理调度的效果。
 

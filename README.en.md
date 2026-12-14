@@ -1,6 +1,6 @@
 # Qwen4 quantization and GPU operators on one NVIDIA L40
 
-[中文](README.md) · **English** | **[Technical report · 20 pages](reports/Qwen4-L40.en.pdf)** · [中文 PDF](reports/Qwen4-L40.zh-CN.pdf) · [Detailed results](REPORT.en.md) · [Reproduction guide](REPRODUCE.en.md)
+[中文](README.md) · **English** | **[Technical report · 20 pages](reports/Qwen4-L40%20Benchmarks%20and%20Optimization.pdf)** · [中文 PDF](reports/Qwen4-L40测评优化.pdf) · [Detailed results](REPORT.en.md) · [Reproduction guide](REPRODUCE.en.md)
 
 Four deployments of **Qwen4-35B-A3B** ran on one **NVIDIA L40** with 46,068 MiB visible. Separate experiments held weights and traffic fixed to measure CUDA repacking, Triton fusion and scheduling changes.
 
