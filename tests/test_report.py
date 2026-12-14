@@ -9,7 +9,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from tools.analyze import read
-from tools.figure import cdf, mtp
+from tools.figure import cdf, mtp, profile
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -68,8 +68,25 @@ class ReportChecks(unittest.TestCase):
         self.assertEqual(sample["one_long"], (1.76, 6.35))
         self.assertEqual(sample["guarded"], (0.13, 1.84))
 
+    def test_profile_comparison(self):
+        """Keep hotspot attribution separate from the width-matched 4K trace."""
+        _, meta = json.loads((ROOT / "lab/evidence.json").read_bytes())
+        trace = meta["ns"]["profiles/gsq_32k_c8.sqlite"]
+        group = trace["categories"]["IQ3_S MMQ"]
+        self.assertEqual(group["calls"], 9639)
+        self.assertAlmostEqual(group["ms"] / trace["kernel_ms"] * 100, 19.3, places=1)
+        captures = json.loads((DATA / "profiles.json").read_bytes())
+        means = []
+        for arm, name in (("off", "mul_mat_q"), ("pair", "l40_pair_mmq")):
+            (row,) = [r for r in captures[arm]["kernels"] if "(ggml_type)21, (int)32," in r["Name"]]
+            self.assertIn(name + "<", row["Name"])
+            self.assertEqual(int(row["Instances"]), 2016)
+            means.append(float(row["Avg (ns)"]) / 1000)
+        self.assertEqual([round(t, 1) for t in means], [338.5, 247.7])
+        self.assertAlmostEqual((1 - means[1] / means[0]) * 100, 26.8, places=1)
+
     def test_tradeoff_charts(self):
-        for name, render in (("cdf", cdf), ("mtp", mtp)):
+        for name, render in (("cdf", cdf), ("mtp", mtp), ("profile", profile)):
             for suffix in ("", ".en"):
                 svg = render(en=bool(suffix))
                 ElementTree.fromstring(svg)

@@ -21,6 +21,67 @@ def finish(parts):
     return "\n".join([*parts, "</g></svg>"]) + "\n"
 
 
+def profile(en=False):
+    """Two distinct captures: 32K hotspot attribution and matched 4K kernel calls."""
+    root = Path(__file__).resolve().parents[1]
+    _, meta = json.loads((root / "lab/evidence.json").read_bytes())
+    capture = meta["ns"]["profiles/gsq_32k_c8.sqlite"]
+    cats = capture["categories"]
+    traces = json.loads((root / "data/profiles.json").read_bytes())
+    calls = []
+    for arm in ("off", "pair"):
+        (row,) = [
+            item for item in traces[arm]["kernels"] if "(ggml_type)21, (int)32," in item["Name"]
+        ]
+        calls.append((row["Name"].split("<")[0].split()[-1], float(row["Avg (ns)"]) / 1000))
+    title = "IQ3_S expert matrix products" if en else "黎曼 IQ3 的专家矩阵乘法"
+    a = (
+        "32K input   /   cumulative CUDA kernel time, including startup"
+        if en
+        else "32K 输入   /   CUDA 内核累计耗时占比，含启动阶段"
+    )
+    b = (
+        "4K input   /   mean time per call, 32 columns, 2,016 calls per path"
+        if en
+        else "4K 输入   /   单次调用平均耗时，分块列宽 32，两组各 2,016 次调用"
+    )
+    parts = canvas(title, "Nsight Systems · " + a + " · " + b, 328)
+    parts.append(
+        '<text x="928" y="42" text-anchor="end" fill="#516478">Nsight Systems   /   L40</text>'
+        f'<text x="32" y="84">{a}</text>'
+    )
+    labels = (
+        ["IQ3_S MMQ", "Other quantized MMQ", "FlashAttention", "Other kernels"]
+        if en
+        else ["IQ3_S 矩阵乘", "其他量化矩阵乘", "FlashAttention", "其余内核"]
+    )
+    percentages = [cats[k]["pct"] for k in ("IQ3_S MMQ", "other MMQ", "FlashAttention")]
+    percentages.append(100 - sum(percentages))
+    x = 32
+    for name, value, bg in zip(labels, percentages, ["#076c60", "#3b5a7e", "#934626", "#d9e4eb"]):
+        w = value * 8.96
+        fg = "#173547" if bg == "#d9e4eb" else "#fff"
+        mid = x + w / 2
+        parts.append(
+            f'<rect x="{x:.2f}" y="102" width="{w - 1:.2f}" height="37" rx="2" fill="{bg}"/>'
+            f'<text x="{mid:.2f}" y="127" text-anchor="middle" fill="{fg}" '
+            f'font-weight="700">{value:.1f}%</text>'
+            f'<text x="{mid:.2f}" y="162" text-anchor="middle" font-size="15">{name}</text>'
+        )
+        x += w
+    parts.append(f'<path d="M32 183H928" stroke="#c3d2da"/><text x="32" y="213">{b}</text>')
+    for j, (name, usec) in enumerate(calls):
+        y = 231 + 41 * j
+        width = 566 * usec / max(t for _, t in calls)
+        color = ["#3b5a7e", "#076c60"][j]
+        parts.append(
+            f'<text x="32" y="{y + 20}" font-family="monospace">{name}</text>'
+            f'<rect x="208" y="{y}" width="{width:.2f}" height="28" rx="2" fill="{color}"/>'
+            f'<text x="{222 + width:.2f}" y="{y + 20}" font-weight="700">{usec:.1f} µs</text>'
+        )
+    return finish(parts)
+
+
 def timeline(en=False):
     """One observed short request. Use elapsed time, including any admission delay."""
     cases = {
@@ -235,6 +296,13 @@ def cdf(en=False):
 if __name__ == "__main__":
     dest = Path(__file__).resolve().parents[1] / "figures"
     dest.mkdir(exist_ok=True)
-    for name, func in (("ttft", render), ("timeline", timeline), ("mtp", mtp), ("cdf", cdf)):
+    charts = (
+        ("ttft", render),
+        ("timeline", timeline),
+        ("mtp", mtp),
+        ("cdf", cdf),
+        ("profile", profile),
+    )
+    for name, func in charts:
         for suffix in ("", ".en"):
             (dest / f"{name}{suffix}.svg").write_bytes(func(en=bool(suffix)).encode())

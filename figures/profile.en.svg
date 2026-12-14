@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 328" role="img" aria-labelledby="title description">
+<title id="title">IQ3_S expert matrix products</title><desc id="description">Nsight Systems · 32K input   /   cumulative CUDA kernel time, including startup · 4K input   /   mean time per call, 32 columns, 2,016 calls per path</desc>
+<rect width="960" height="328" rx="14" fill="#f4f8f8"/>
+<g font-family="system-ui,Segoe UI,Microsoft YaHei,sans-serif" font-size="17" fill="#173547">
+<text x="32" y="43" font-size="23" font-weight="700">IQ3_S expert matrix products</text>
+<text x="928" y="42" text-anchor="end" fill="#516478">Nsight Systems   /   L40</text><text x="32" y="84">32K input   /   cumulative CUDA kernel time, including startup</text>
+<rect x="32.00" y="102" width="171.64" height="37" rx="2" fill="#076c60"/><text x="118.32" y="127" text-anchor="middle" fill="#fff" font-weight="700">19.3%</text><text x="118.32" y="162" text-anchor="middle" font-size="15">IQ3_S MMQ</text>
+<rect x="204.64" y="102" width="245.92" height="37" rx="2" fill="#3b5a7e"/><text x="328.10" y="127" text-anchor="middle" fill="#fff" font-weight="700">27.6%</text><text x="328.10" y="162" text-anchor="middle" font-size="15">Other quantized MMQ</text>
+<rect x="451.56" y="102" width="94.41" height="37" rx="2" fill="#934626"/><text x="499.26" y="127" text-anchor="middle" fill="#fff" font-weight="700">10.6%</text><text x="499.26" y="162" text-anchor="middle" font-size="15">FlashAttention</text>
+<rect x="546.97" y="102" width="380.03" height="37" rx="2" fill="#d9e4eb"/><text x="737.48" y="127" text-anchor="middle" fill="#173547" font-weight="700">42.5%</text><text x="737.48" y="162" text-anchor="middle" font-size="15">Other kernels</text>
+<path d="M32 183H928" stroke="#c3d2da"/><text x="32" y="213">4K input   /   mean time per call, 32 columns, 2,016 calls per path</text>
+<text x="32" y="251" font-family="monospace">mul_mat_q</text><rect x="208" y="231" width="566.00" height="28" rx="2" fill="#3b5a7e"/><text x="788.00" y="251" font-weight="700">338.5 µs</text>
+<text x="32" y="292" font-family="monospace">l40_pair_mmq</text><rect x="208" y="272" width="414.16" height="28" rx="2" fill="#076c60"/><text x="636.16" y="292" font-weight="700">247.7 µs</text>
+</g></svg>

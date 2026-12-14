@@ -60,4 +60,4 @@ python bench_ple.py --model "$MODEL" --table "$NGRAM" --output ple.json
 
 For Unsloth use the first shard for `MODEL` and the matching IQ4_NL table shard for `NGRAM`. Use `--sha256` to verify the table file. The benchmark reuses vLLM’s `compute_ngram_ids` and `forward`, bypasses distributed initialization and substitutes a custom lookup module. CPU and GPU indices must match, and BF16 outputs are checked against gguf-py.
 
-The staged path gathers packed rows with `index_select`, then runs a decoder. The fused path reads the same rows directly. CUDA Graph replay uses 16 input sets and 16 paired measurements in alternating order. Short workloads may hit GPU cache. Timing excludes row-ID computation, loading and other model layers. The layer benchmark leaves full GGUF loading, expert projections, MTP and end-to-end serving unverified.
+The staged path gathers packed rows with `index_select`, then runs a decoder. The fused path reads the same rows directly. CUDA Graph replay uses 16 input sets and 16 paired measurements in alternating order. Short workloads may hit GPU cache. Timing excludes row-ID computation, loading and other model layers.

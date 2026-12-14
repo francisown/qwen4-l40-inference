@@ -64,5 +64,3 @@ python bench_ple.py --model "$MODEL" --table "$NGRAM" --output ple.json
 Unsloth 可把 `NGRAM` 指向匹配的 IQ4_NL 第二分片，`MODEL` 指向第一分片。`--sha256` 可校验整个辅助文件的 SHA-256。
 
 基准复用已安装 vLLM 的 `compute_ngram_ids` 和 `forward`，跳过分布式 HF 初始化，替换内层查表。CPU 与 GPU 的行号逐项比对，输出和 gguf-py 独立解码的 BF16 结果逐项比对。性能部分使用同样的紧凑权重、行号和解码公式，比较先 index_select 再解码与融合查表。16 组输入通过 CUDA Graph 重放，预热后按正反顺序切换，收集 16 对样本。每次只计查表及解码，不包括计算行号、载入和模型前向的其他部分。短负载可能命中 GPU 缓存。
-
-这是一个单层实验。尚未接入完整 GGUF 主干的专家权重、合并投影、MTP 和完整服务加载流程。这些微秒数不能直接换算成整机吞吐增幅。
